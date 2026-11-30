@@ -17,6 +17,7 @@ function fakeBackend() {
     cancelOrder: record('cancelOrder', { cancelled: true }),
     getReport: record('getReport', {}),
     getScoreboard: record('getScoreboard', {}),
+    getPositions: record('getPositions', { fillCount: 0 }),
     getAutoGap: record('getAutoGap', {}),
     getOpportunities: record('getOpportunities', { opportunities: [] }),
     backtestAutoGap: record('backtestAutoGap', { deltaTotalUsdt: 1 }),
@@ -32,7 +33,7 @@ function fakeBackend() {
 test('strict tool schemas expose exactly the permitted capabilities', () => {
   assert.deepEqual(TOOL_DEFINITIONS.map(tool => tool.function.name), [
     'get_market', 'estimate_wait', 'draft_order', 'draft_rebalance', 'list_orders', 'cancel_order', 'get_report',
-    'get_scoreboard', 'get_autogap', 'get_opportunities', 'backtest_autogap', 'propose_autogap_change', 'propose_limit_change',
+    'get_scoreboard', 'get_positions', 'get_autogap', 'get_opportunities', 'backtest_autogap', 'propose_autogap_change', 'propose_limit_change',
     'get_ai_review', 'safety_check',
   ]);
   for (const { type, function: { strict, parameters } } of TOOL_DEFINITIONS) {
@@ -63,6 +64,7 @@ test('dispatch normalizes nullable arguments and preserves valid zero and false 
   assert.deepEqual(await dispatchTool(backend, 'propose_autogap_change',
     '{"asset":"WBTC","cooldown_minutes":30,"stop_loss_bps":200}'), { applied: false });
   assert.deepEqual(await dispatchTool(backend, 'get_ai_review', '{}'), { review: null });
+  assert.deepEqual(await dispatchTool(backend, 'get_positions', '{}'), { fillCount: 0 });
   assert.deepEqual(await dispatchTool(backend, 'get_opportunities', '{}'), { opportunities: [] });
   assert.deepEqual(await dispatchTool(backend, 'backtest_autogap', '{"asset":"WBTC","enabled":true,"take_profit_edge_bps":0}'), { deltaTotalUsdt: 1 });
 
@@ -74,6 +76,7 @@ test('dispatch normalizes nullable arguments and preserves valid zero and false 
     ['proposeLimitChange', { asset: 'WETH', max_buy_usdt: 0, max_swaps_per_day: 0 }],
     ['proposeAutoGapChange', { asset: 'WBTC', cooldown_minutes: 30, stop_loss_bps: 200 }],
     ['getAiReview', undefined],
+    ['getPositions', undefined],
     ['getOpportunities', undefined],
     ['backtestAutoGap', { asset: 'WBTC', enabled: true, take_profit_edge_bps: 0 }],
   ]);

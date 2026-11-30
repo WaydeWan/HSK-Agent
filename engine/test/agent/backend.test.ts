@@ -31,6 +31,7 @@ test('the local backend uses the documented read and draft/cancel endpoints', as
   await backend.cancelOrder('plan-1:1734398799');
   await backend.getReport('plan-1:1734398799');
   await backend.getScoreboard();
+  await backend.getPositions();
   await backend.getAutoGap();
 
   assert.deepEqual(calls, [
@@ -42,10 +43,11 @@ test('the local backend uses the documented read and draft/cancel endpoints', as
     { path: '/api/orders/plan-1%3A1734398799/cancel', method: 'POST', body: {} },
     { path: '/api/reports/plan-1%3A1734398799', method: 'GET', body: undefined },
     { path: '/api/scoreboard', method: 'GET', body: undefined },
+    { path: '/api/positions', method: 'GET', body: undefined },
     { path: '/api/autogap', method: 'GET', body: undefined },
   ]);
   await assert.rejects(backend.cancelOrder('../draft-1/confirm'), /订单编号格式无效/);
-  assert.equal(calls.length, 6);
+  assert.equal(calls.length, 7);
 });
 
 test('stop and DCA drafts use the runner contract without silently accepting an unsupported cadence', async () => {
@@ -99,6 +101,14 @@ test('market output selects the requested asset and retains the 100 USDT tier an
       oracle: { feed: 'ETH/USD', priceUsd: 2594, ageSecondsAtSample: '8' },
     },
   });
+});
+
+test('positions leave out assets that were never traded', async () => {
+  const row = (buys: number, sells: number) => ({ amount: 0, buys, sells });
+  const backend = new HttpAgentBackend({ fetch: async () => Response.json({ mode: 'live', contractBalances: { USDT: 50 },
+    assets: { WHSK: row(0, 0), WETH: row(1, 0), WBTC: row(1, 2) } }) });
+  assert.deepEqual(await backend.getPositions(), { mode: 'live', contractBalances: { USDT: 50 },
+    assets: { WETH: row(1, 0), WBTC: row(1, 2) } });
 });
 
 test('an edge in words keeps the direction of its sign on both sides', () => {

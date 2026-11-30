@@ -28,7 +28,7 @@ function fakeBackend(overrides: Partial<AgentBackend> = {}): AgentBackend {
   const unexpected = async (): Promise<never> => assert.fail("unexpected backend call");
   return {
     getMarket: unexpected, estimateWait: unexpected, draftOrder: unexpected, listOrders: unexpected,
-    cancelOrder: unexpected, getReport: unexpected, getScoreboard: unexpected, getAutoGap: unexpected,
+    cancelOrder: unexpected, getReport: unexpected, getScoreboard: unexpected, getPositions: unexpected, getAutoGap: unexpected,
     backtestAutoGap: unexpected, getOpportunities: unexpected,
     proposeAutoGapChange: unexpected, proposeLimitChange: unexpected, getAiReview: unexpected, safetyCheck: unexpected,
     draftRebalance: unexpected,

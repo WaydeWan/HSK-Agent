@@ -60,6 +60,7 @@ Any other MCP client that can start a stdio server works the same way.
 | `list_orders` | Active and recent orders, fill progress and the latest decision reasons | Read only |
 | `get_report` | Execution report for one order, compared with the arrival reference and an immediate swap | Read only |
 | `get_scoreboard` | Each fill's edge versus the exchange reference, simulated or live | Read only |
+| `get_positions` | Contract balances in live mode, and per asset the amount, average cost, value, unrealized and realized P&L over all fills | Read only |
 | `get_autogap` | Auto-gap settings, position, P&L split and what the strategy is waiting for | Read only |
 | `backtest_autogap` | Historical current and proposed total P&L before gas, sell counts and the replay period | Read only |
 | `get_opportunities` | Ranked main-pool edges, watch-only cross-DEX routes by size, new pools and the scan time | Read only |

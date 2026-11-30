@@ -13,6 +13,7 @@ import { buildScoreboard, SHADOW_EVIDENCE } from '../store/index.ts';
 import type { EngineState, RecordedDecision, StateStore } from '../store/index.ts';
 import { createDraft, HOUR_MS, numberInRange, parseAsset } from './drafts.ts';
 import type { OrderDraft } from './drafts.ts';
+import { positionsOverview } from './positions.ts';
 import { holdingsFromBalances, LIVE_HOLDINGS_ERROR, parseHoldings, parseTargets, planRebalance, REBALANCE_DEFAULTS } from './rebalance.ts';
 import { readOrderReport, reliableReference } from './reports.ts';
 import { RequestError } from './request.ts';
@@ -358,6 +359,11 @@ export function createRunnerRoutes(logDir: string, now: () => number) {
     ['/api/scoreboard', { method: 'GET', run: runner => buildScoreboard(runner.store.fills) }],
     ['/api/autogap', { method: 'GET', run: runner => autoGapOverview(runner, now()) }],
     ['/api/risk', { method: 'GET', run: riskOverview }],
+    ['/api/positions', { method: 'GET', run: runner => {
+      const nowMs = now();
+      return positionsOverview({ mode: runner.mode, evidence: runner.evidence ?? SHADOW_EVIDENCE, fills: runner.store.fills,
+        balances: runner.balances?.() ?? null, reference: asset => recentReference(runner.getMarket(), asset, nowMs) });
+    } }],
     ['/api/engine/pause', { method: 'POST', run: runner => setPaused(runner, true) }],
     ['/api/engine/resume', { method: 'POST', run: runner => setPaused(runner, false) }],
   ]);

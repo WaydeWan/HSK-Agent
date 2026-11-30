@@ -109,6 +109,7 @@ export interface AgentBackend {
   cancelOrder(orderId: string): Promise<unknown>;
   getReport(orderId: string): Promise<unknown>;
   getScoreboard(): Promise<unknown>;
+  getPositions(): Promise<unknown>;
   getAutoGap(): Promise<unknown>;
   backtestAutoGap(args: BacktestAutoGapArgs): Promise<unknown>;
   getOpportunities(): Promise<unknown>;
@@ -336,6 +337,12 @@ export class HttpAgentBackend implements AgentBackend {
   async cancelOrder(orderId: string) { return this.#request(`/api/orders/${orderPathSegment(orderId)}/cancel`, {}); }
   async getReport(orderId: string) { return this.#request(`/api/reports/${orderPathSegment(orderId)}`); }
   getScoreboard() { return this.#request('/api/scoreboard', undefined, 'execution'); }
+  async getPositions() {
+    const view = await this.#request<{ assets?: Record<string, { buys: number; sells: number }> }>('/api/positions', undefined, 'execution');
+    // Assets that were never traded would only pad the answer.
+    const traded = Object.entries(view.assets ?? {}).filter(([, row]) => row.buys + row.sells > 0);
+    return { ...view, assets: Object.fromEntries(traded) };
+  }
   getAutoGap() { return this.#request('/api/autogap', undefined, 'execution'); }
 
   async getOpportunities() {

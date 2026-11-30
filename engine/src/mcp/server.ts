@@ -81,6 +81,10 @@ export const ENGLISH_DESCRIPTIONS: ReadonlyMap<string, string> = new Map(Object.
     + 'benchmarks: the exchange reference price when the order arrived and a quote for swapping the whole amount at once.',
   get_scoreboard: "Get the fill scoreboard: each fill's edge versus the exchange reference price, in bps and USDT, and "
     + 'whether it was simulated (shadow) or live, with totals for each.',
+  get_positions: 'Get what Nunchi holds and what it has made. Live mode includes the executor contract balances. For each '
+    + 'asset it gives the amount, average cost, value at the exchange reference, and unrealized and realized P&L in USDT, '
+    + 'counting fills from user orders and from auto-gap. Totals and the gas paid are separate; P&L is before gas. Shadow '
+    + 'fills are simulated.',
   get_autogap: 'Get the auto-gap strategy for each asset. The strategy buys from the HSKSwap pool when the pool price '
     + 'lags the exchanges and sells the position back once the sell edge reaches its take-profit threshold. Returns the '
     + 'settings, the position, P&L split into gap capture and inventory price change (valued at exchange prices), and a '

@@ -28,6 +28,7 @@ function fakeBackend(overrides: Partial<AgentBackend> = {}) {
     cancelOrder: record('cancelOrder', { id: 'order-1', status: 'cancelled' }),
     getReport: record('getReport', {}),
     getScoreboard: record('getScoreboard', {}),
+    getPositions: record('getPositions', {}),
     getAutoGap: record('getAutoGap', {}),
     backtestAutoGap: record('backtestAutoGap', { deltaTotalUsdt: -1 }),
     getOpportunities: record('getOpportunities', { opportunities: [] }),

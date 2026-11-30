@@ -32,6 +32,7 @@ node src/agent/cli.ts
 | `draft_order(kind, asset, side, amount_usdt, …)` | `POST /api/orders/draft`。支持智能执行、止损和定投。返回草稿 ID、引擎提供的参数、等待估计和说明。止损需要触发价。买卖方向分别按引擎的边际公式把最多可接受的不利价格换算为整 bps，向更严格一侧取整。 |
 | `list_orders()` / `cancel_order(order_id)` | `GET /api/orders` / `POST /api/orders/:id/cancel`。查看订单或按用户明确要求取消指定订单。 |
 | `get_report(order_id)` / `get_scoreboard()` | `GET /api/reports/:orderId` / `GET /api/scoreboard`。读取订单报告、成交质量与模拟标记。 |
+| `get_positions()` | `GET /api/positions`。实盘合约余额，每项资产的数量、平均成本、市值、未实现和已实现盈亏，用户订单和自动价差的成交都算在内，gas 另计。 |
 | `get_autogap()` | `GET /api/autogap`。查看每项资产的策略设置、仓位、价差收益与持仓涨跌。当前 runner 产生的是影子成交。 |
 | `propose_autogap_change(asset, …)` | 生成界面可展示的设置提议，支持开关、入场与止盈边际、单次金额和仓位上限。应用设置由用户在界面完成。 |
 | `propose_limit_change(…)` | 返回每日笔数、每日成交额或指定池的单笔限额变更说明。所有者核对后用 MetaMask 签名。 |

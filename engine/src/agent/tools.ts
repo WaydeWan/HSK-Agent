@@ -227,6 +227,10 @@ const tools = [
   defineTool('get_scoreboard', '查询成交记分牌、相对参考价的成交边际和模拟或实盘标记。', {},
     backend => backend.getScoreboard()),
 
+  defineTool('get_positions', '查询持仓和盈亏：实盘合约余额，每个资产的数量、平均成本、按交易所参考价的市值、未实现和已实现盈亏'
+    + '（用户订单和自动价差的成交都算），以及已付 gas。用户问持仓、余额或盈亏时用它。', {},
+    backend => backend.getPositions()),
+
   defineTool('get_autogap', '查询自动价差策略配置、仓位和按价差收益与持仓涨跌划分的 P&L。', {},
     backend => backend.getAutoGap()),
 
