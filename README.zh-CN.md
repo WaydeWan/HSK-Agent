@@ -165,26 +165,37 @@ node src/replay/resting.ts --data-dir ../research/data/extended --offset-bps "30
 
 ### 主网实时只读（影子模式）
 
-**模拟成交。** 自动价差模式在 WBTC 和 WETH 上各完成了一轮买卖，每个资产 80 USDT。WBTC 于 2026-11-26 买入，相对交易所的成交边际为 +2.36% 和 +2.44%；持仓满 24 小时后，于 2026-11-27 以 −0.11% 和 −0.27% 放宽平仓。WETH 于 2026-11-27 买入，边际为 +1.14% 和 +1.00%；当天晚些时候 ETH 下跌触发止损，在滞后的池子里以 +1.49% 和 +1.35% 卖出，高于交易所价格。八笔成交共获得 +3.76 USDT 的边际，但持仓期间 ETH 跌了约 4.5%、BTC 跌了约 3%，扣 Gas 前已实现盈亏为 −2.41 USDT。这也是记分牌把成交边际和持仓涨跌分开统计的原因。
+**模拟成交，2026-11-26 至 2026-11-30。** 自动价差模式已完成四轮买卖，每轮 80–90 USDT。所有数字均未扣 Gas，每个成交边际都相对当时的交易所价格。
+
+| 资产 | 买入 | 卖出 | 卖出原因 | 已实现盈亏 |
+|---|---|---|---|---|
+| WBTC | 11-26，+2.36% 和 +2.44% | 11-27，−0.11% 和 −0.27% | 持仓满 24 小时 | −0.64 USDT |
+| WETH | 11-27，+1.14% 和 +1.00% | 11-27，+1.49% 和 +1.35% | 止损 | −1.77 USDT |
+| WBTC | 11-27，+0.81% 至 +0.82% | 11-29，−0.89% 至 −0.99% | 48 小时上限 | −0.57 USDT |
+| WBTC | 11-29，+0.83% 至 +0.94% | 11-30，+0.82% 至 +1.06% | 止盈 | +1.35 USDT |
+
+20 笔成交共获得 +5.27 USDT 的边际，持仓期间的价格变动带来 −6.90 USDT，已实现盈亏合计 −1.62 USDT。这也是记分牌把成交边际和持仓涨跌分开统计的原因。写这段时（2026-11-30 08:40 UTC）还有第五个仓位没有平：11-30 以 +0.82% 至 +0.89% 买入的 90 USDT WETH。
+
+两点说明。运行引擎的电脑在 11-28 06:13 至 11-29 22:01 UTC 关机，所以第三个仓位持有了约 55 小时，引擎恢复后才卖出。另外，模拟成交按 QuoterV2 的报价计算，不会改变真实池价，几分钟内连续成交的几笔都拿到第一笔的价格。我们估计，这让四轮结果比真实交易好看约 0.7 USDT。
 
 **机会雷达，2026-11-27。** 主网只读扫描共发现 18 个 HSKSwap V3 池子。按能估值的资产计算，仅三个池子有明显深度，WHSK 约 $835k，WBTC 约 $91k，WETH 约 $85k。其他 WHSK 交易场所各自仅有约 $70–$490。在测试的 1、5 和 20 USDT 三档金额下，所有有报价的跨 DEX 往返路线扣除手续费和预计 Gas 后均无利润。因此 Nunchi 把执行重点放在主池与交易所之间的价格滞后上。[池子余额记录](engine/test/fixtures/radar_block_30706251.json) · [只读扫描脚本](engine/scripts/radar-smoke.ts)
 
 ### 主网分叉
 
-在 HSK 主网区块 30,679,016 和 30,687,702 的本地分叉上，演练部署了 `AgentExecutor`、存入 100 USDT，并通过 API 确认一笔价值 20 USDT 的 WETH 买单。引擎发出交易，收到 0.011761 WETH（约 1,700 USDT/ETH）。脚本将交易回执、Gas、手续费、`Executed` 事件和决策哈希与成交记分牌逐项比对。[分叉演练脚本](engine/scripts/anvil-e2e.ps1)
+在 HSK 主网区块 30,679,016 和 30,687,702 的本地分叉上，演练部署了 `AgentExecutor`、存入 100 USDT，并通过 API 确认一笔价值 20 USDT 的 WETH 买单。引擎发出交易，收到 0.011761 WETH（约 1,700 USDT/ETH）。脚本将交易回执、Gas、手续费、`Executed` 事件和决策哈希与成交记分牌逐项比对。2026-11-30 用当前代码在区块 30,839,987 重做了同样的演练，收到 0.012046 WETH。[分叉演练脚本](engine/scripts/anvil-e2e.ps1)
 
 在第二个分叉上，所有者从仪表盘暂停交易，观察到 `CONTRACT_PAUSED`，随后恢复交易，存入 10 USDT，再提取 5 USDT 到所有者地址。
 
 ### 主网实盘
 
-主网部署和交易记录待补。下方合约表预留了已验证合约地址和区块浏览器链接的位置。
+`AgentExecutor` 已于 2026-11-30 08:30 UTC 部署到 HSK Chain 主网，区块 30,840,141：[`0x5c9722c81dAc52FeF0181cACDA0adbc3F7177F64`](https://hsk.blockscout.com/address/0x5c9722c81dAc52FeF0181cACDA0adbc3F7177F64) · [部署交易](https://hsk.blockscout.com/tx/0x340f1337c35f993da8fbbf4e3daf67ffbf34631dc2dd4633358d6f11e7009450)。源码已在 Blockscout 验证。只读检查 `node scripts/check-executor.ts` 确认了所有者、操作者、三个池子的设置和每日限额。真实成交发生后会列在这里。
 
-[`site/`](site/) 里的静态页面让任何人不用安装就能核对这两项。它在读者的浏览器里用 HSK Chain 和交易所公开数据重新计算各池与交易所的价差。合约部署后，它还会从合约事件里列出每一笔成交。
+[`site/`](site/) 里的静态页面让任何人不用安装就能核对这两项。它在读者的浏览器里用 HSK Chain 和交易所公开数据重新计算各池与交易所的价差。它还会从合约事件里列出每一笔成交。
 
 ### 测试
 
 - 合约包含 34 项单元及模糊测试，另有 8 项针对 HSKSwap 池子与 QuoterV2 的主网分叉测试。
-- 引擎包含 339 项离线测试，覆盖决策、对话与复盘、自动调整范围、智能调仓、机会雷达、MCP 和公开证据页。
+- 引擎包含 340 项离线测试，覆盖决策、对话与复盘、自动调整范围、智能调仓、机会雷达、MCP 和公开证据页。
 
 ## 架构与安全
 
@@ -200,7 +211,7 @@ Node 24 / TypeScript 引擎决定每笔成交金额，操作员签名执行实�
 
 | 网络 | AgentExecutor | 合约验证 |
 |---|---|---|
-| HSK Chain 主网（177） | `[deployed 2026-11-28]` | `[Blockscout link]` |
+| HSK Chain 主网（177） | [`0x5c9722c81dAc52FeF0181cACDA0adbc3F7177F64`](https://hsk.blockscout.com/address/0x5c9722c81dAc52FeF0181cACDA0adbc3F7177F64) | [已验证源码](https://hsk.blockscout.com/address/0x5c9722c81dAc52FeF0181cACDA0adbc3F7177F64?tab=contract) |
 
 HSK 测试网没有 HSKSwap 池子，交易演练在主网的本地分叉上进行。
 
@@ -250,7 +261,7 @@ forge test --match-path "test/fork/*"
 
 ## 团队
 
-Wayde（[@WaydeWan](https://github.com/WaydeWan)）、yigel124 和 Yiping-Yin。[DoraHacks 团队页面](https://dorahacks.io/build/52076/team)
+Wayde（[@WaydeWan](https://github.com/WaydeWan)）、yigel124、Yiping-Yin 和 peidongliu。[DoraHacks 团队页面](https://dorahacks.io/build/52076/team)
 
 ## 许可证
 

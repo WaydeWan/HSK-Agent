@@ -16,15 +16,15 @@ python3 -m http.server 8790 --directory site
 
 Then open `http://127.0.0.1:8790/`.
 
-## After the contract is deployed
+## The contract
 
-In `app.js`, set `CONFIG.executor` to the contract address and `CONFIG.executorFromBlock` to its deployment block. With the block set, the page lists every fill since deployment; without it, the fills of the last seven days.
+`CONFIG.executor` and `CONFIG.executorFromBlock` in `app.js` hold the mainnet contract and its deployment block (30,840,141), so the page lists every fill since deployment. With `executorFromBlock` set to null it lists the fills of the last seven days.
 
 To look at an address without editing the file, add `?executor=0x…` to the URL. The page then labels everything as a preview of that address and makes no claim that it is Nunchi's.
 
 ## Publishing
 
-The folder is self-contained and uses relative paths, so any static host works. On GitHub Pages, publish this folder as the site root.
+The folder is self-contained and uses relative paths, so any static host works. GitHub Pages cannot publish this folder from a branch (it accepts only the repository root or `/docs`), so the workflow `.github/workflows/pages.yml` uploads it. In the repository settings, set Pages → Source to **GitHub Actions** once.
 
 ## Limits
 

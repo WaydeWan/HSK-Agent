@@ -35,7 +35,7 @@
 ### 0.2 资金到账（朋友 → 你）
 
 - [ ] 按 [FUNDING_JAPAN.md](FUNDING_JAPAN.md)：朋友在日本国内交易所买约 120 美元的 ETH，经自己的 MetaMask 发到你的地址（以太坊主网）。你在以太坊上换出约 100 USDT、买约 60 HSK，再用官方桥 `https://bridge.hashkeychain.net` 转到 HSK Chain。在 `https://hsk.blockscout.com` 搜你的地址确认。
-- [ ] 核对 HSK Chain 上的余额：约 100 USDT（合约 `0xF1B5…9029`）和约 60 HSK。HSK 不够，就在 `https://app.hskswap.com` 用少量 USDT 换。20 HSK 转给机器人，所有者至少留 5 个。
+- [ ] 核对 HSK Chain 上的余额：你转过来的 USDT（合约 `0xF1B5…9029`，至少 25，建议 50）和约 60 HSK。HSK 不够，就在 `https://app.hskswap.com` 用少量 USDT 换。20 HSK 转给机器人，所有者至少留 5 个。
   - `app.hskswap.com` 这个网址取自比赛官方页面。
 
 ### 0.3 机器人钱包（你）
@@ -71,7 +71,7 @@ Get-Content -LiteralPath 'E:\HSK\.env' | Where-Object { $_ -match '^\s*(OWNER_AD
 & "$env:USERPROFILE\.foundry\bin\forge.exe" script script/Deploy.s.sol:Deploy --rpc-url https://mainnet.hsk.xyz
 ```
 
-2. **正式部署，同时验证源码**。Gas 由机器人钱包支付：按现在 500 gwei 的 Gas 价，约 1.5 HSK：
+2. **正式部署，同时验证源码**。Gas 由机器人钱包支付：按现在 500 gwei 的 Gas 价，实际花费约 1.5 HSK。但 forge 发送时按 2 倍 Gas 价预留，机器人余额要有约 **3.8 HSK** 才发得出去（2026-11-30 预演）；按第 0.3 步转 20 HSK 就够：
 
 ```powershell
 & "$env:USERPROFILE\.foundry\bin\forge.exe" script script/Deploy.s.sol:Deploy --rpc-url https://mainnet.hsk.xyz --broadcast --verify --verifier blockscout --verifier-url 'https://hsk.blockscout.com/api/'
@@ -102,35 +102,38 @@ node scripts/check-executor.ts
 ## 2. 存入资金（你）
 
 6. 在 `https://hsk.blockscout.com` 上打开合约，确认三件事：合约名是 AgentExecutor、源码已验证、owner 是你的地址。
-7. 往合约存 USDT：先存 **5 USDT** 试一下，到账后再补到约 100 USDT。两种方法任选：
+7. 往合约存 USDT：先存 **5 USDT** 试一下，到账后再存剩下的。两种方法任选：
    - 网页所有者面板的"存入"；
    - MetaMask 里选 USDT，点"发送"，收款地址填合约地址。
 
 ## 3. 第一笔真实成交（你）
 
-8. 启动实盘。单次运行的成交额上限设成 20 USDT：
+8. 启动实盘。单次运行的成交额上限设成 20 USDT。影子模式一直占用 8787 端口，所以实盘用 **8789**。第二行让 AI 复盘使用六个月的历史数据：
 
 ```powershell
 Set-Location -LiteralPath 'E:\HSK\engine'
-node src/runner/run.ts --mode live --confirm-mainnet --max-notional-usdt 20 --port 8787
+$env:NUNCHI_DATA_DIR = 'E:\HSK\research\data\extended'
+node src/runner/run.ts --mode live --confirm-mainnet --max-notional-usdt 20 --port 8789
 ```
 
-9. 打开 `http://127.0.0.1:8787/`，下一笔 10–20 美元的订单并点确认。成交后，记分牌上会出现 Blockscout 链接。
-10. 自动价差 B 先保持关闭。确认单笔订单一切正常后，再小额打开。
+9. 打开 `http://127.0.0.1:8789/`，下一笔 **20 USDT** 的买入并点确认（引擎的最小订单就是 20 USDT，这次运行的总额度也是 20）。成交后，记分牌上会出现 Blockscout 链接。
+10. 自动价差 B 先保持关闭。确认单笔订单一切正常后，再小额打开。它默认每笔最多 50 USDT，引擎不会按合约余额自动缩小，余额不够时只会跳过（`INSUFFICIENT_CONTRACT_BALANCE`），所以打开前先把每笔金额改成不超过合约里的 USDT（最小 20）。
 11. **第一笔确认无误后，换成长期运行**。`--max-notional-usdt 20` 是这一次运行的总额度：用完之后，引擎会跳过新的成交（原因显示为 `PROCESS_NOTIONAL_LIMIT`），直到重启。
     - 在第 8 步的窗口按 Ctrl+C 停掉引擎；
     - 用守护脚本重启。引擎崩溃时，脚本等 30 秒后自动重启；脚本窗口开着时，电脑不会睡眠。
 
 ```powershell
 Set-Location -LiteralPath 'E:\HSK\engine'
-powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\run-forever.ps1 -Mode live -ConfirmMainnet -MaxNotionalUsdt 300
+$env:NUNCHI_DATA_DIR = 'E:\HSK\research\data\extended'
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\run-forever.ps1 -Mode live -ConfirmMainnet -MaxNotionalUsdt 300 -Port 8789
 ```
 
-    - 想同时继续跑影子模式积累模拟证据，就另开一个窗口，换一个端口：
+    - 影子模式照旧在 8787 端口运行。它停了的话，另开一个窗口重新启动：
 
 ```powershell
 Set-Location -LiteralPath 'E:\HSK\engine'
-powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\run-forever.ps1 -Port 8788
+$env:NUNCHI_DATA_DIR = 'E:\HSK\research\data\extended'
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\run-forever.ps1 -Port 8787
 ```
 
     - 合约本身限制每天最多 50 笔、1,000 USDT；300 只是这个进程的额度。

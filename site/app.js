@@ -6,10 +6,10 @@ import {
 } from './lib.js';
 
 const CONFIG = {
-  // AgentExecutor on HSK Chain mainnet. Leave empty until it is deployed.
-  executor: '',
+  // AgentExecutor on HSK Chain mainnet.
+  executor: '0x5c9722c81dAc52FeF0181cACDA0adbc3F7177F64',
   // Block the executor was deployed in. With null the page reads its fills for the charted window only.
-  executorFromBlock: null,
+  executorFromBlock: 30_840_141,
   rpc: ['https://mainnet.hsk.xyz', 'https://mainnet02.hashkeychain.net'],
   explorer: 'https://hsk.blockscout.com',
   // The public RPC rejects eth_getLogs ranges wider than this.

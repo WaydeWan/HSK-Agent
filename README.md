@@ -165,26 +165,37 @@ node src/replay/resting.ts --data-dir ../research/data/extended --offset-bps "30
 
 ### Mainnet live, read-only (shadow)
 
-**Simulated fills.** Auto-gap completed one round trip each on WBTC and WETH, 80 USDT per asset. WBTC bought on 2026-11-26 at +2.36% and +2.44% edge against the exchange and, after the 24-hour hold, sold on 2026-11-27 at −0.11% and −0.27%. WETH bought on 2026-11-27 at +1.14% and +1.00%. When ETH fell later that day, its stop-loss fired and sold into the lagging pool at +1.49% and +1.35%, above the exchange price. The eight fills captured +3.76 USDT of edge, but ETH fell about 4.5% and BTC about 3% while held, so realized P&L was −2.41 USDT before gas. This is why the scoreboard reports edge and inventory drift separately.
+**Simulated fills, 2026-11-26 to 2026-11-30.** Auto-gap has closed four round trips of 80–90 USDT. All figures are before gas, and each edge compares the fill with the exchange price at that moment.
+
+| Asset | Bought | Sold | Why it sold | Realized P&L |
+|---|---|---|---|---|
+| WBTC | 11-26 at +2.36% and +2.44% | 11-27 at −0.11% and −0.27% | 24-hour hold | −0.64 USDT |
+| WETH | 11-27 at +1.14% and +1.00% | 11-27 at +1.49% and +1.35% | stop-loss | −1.77 USDT |
+| WBTC | 11-27 at +0.81% to +0.82% | 11-29 at −0.89% to −0.99% | 48-hour limit | −0.57 USDT |
+| WBTC | 11-29 at +0.83% to +0.94% | 11-30 at +0.82% to +1.06% | take-profit | +1.35 USDT |
+
+The 20 fills captured +5.27 USDT of edge, price moves while the positions were open cost 6.90 USDT, and realized P&L was −1.62 USDT. This is why the scoreboard reports edge and inventory drift separately. A fifth position, 90 USDT of WETH bought on 11-30 at +0.82% to +0.89%, was open when this was written (2026-11-30 08:40 UTC).
+
+Two caveats. The computer running the engine was off from 11-28 06:13 to 11-29 22:01 UTC, so the third position was held for about 55 hours and sold when the engine came back. A simulated fill takes the QuoterV2 amount without moving the real pool, so clips filled minutes apart all get the first clip’s price. We estimate that this makes the four round trips look about 0.7 USDT better than real trades would have been.
 
 **Opportunity radar, 2026-11-27.** The read-only scan found 18 HSKSwap V3 pools. Only three had substantial priced depth (WHSK ~$835k, WBTC ~$91k and WETH ~$85k). The smaller WHSK venues held only ~$70–$490 each. At the tested sizes of 1, 5 and 20 USDT, no quoted cross-DEX round trip was profitable after fees and estimated gas. That is why Nunchi trades the main pools against the exchange lag. [Recorded pool balances](engine/test/fixtures/radar_block_30706251.json) · [Read-only scan script](engine/scripts/radar-smoke.ts)
 
 ### Mainnet fork
 
-On local forks at HSK blocks 30,679,016 and 30,687,702, the rehearsal deployed `AgentExecutor`, funded it with 100 USDT and confirmed a 20 USDT WETH buy through the API. The engine sent the swap and received 0.011761 WETH (about 1,700 USDT/ETH). The script checked the receipt, gas, fee, `Executed` event and decision hash against the scoreboard. [Fork rehearsal](engine/scripts/anvil-e2e.ps1)
+On local forks at HSK blocks 30,679,016 and 30,687,702, the rehearsal deployed `AgentExecutor`, funded it with 100 USDT and confirmed a 20 USDT WETH buy through the API. The engine sent the swap and received 0.011761 WETH (about 1,700 USDT/ETH). The script checked the receipt, gas, fee, `Executed` event and decision hash against the scoreboard. On 2026-11-30 the same rehearsal on the current code, at block 30,839,987, received 0.012046 WETH. [Fork rehearsal](engine/scripts/anvil-e2e.ps1)
 
 On the second fork the owner paused trading from the dashboard, observed `CONTRACT_PAUSED`, resumed, deposited 10 USDT and withdrew 5 USDT back to the owner.
 
 ### Mainnet live
 
-Public deployment and transaction evidence is pending. The Contracts table below reserves space for the verified address and explorer link.
+`AgentExecutor` was deployed to HSK Chain mainnet on 2026-11-30 at 08:30 UTC, in block 30,840,141: [`0x5c9722c81dAc52FeF0181cACDA0adbc3F7177F64`](https://hsk.blockscout.com/address/0x5c9722c81dAc52FeF0181cACDA0adbc3F7177F64) · [deployment transaction](https://hsk.blockscout.com/tx/0x340f1337c35f993da8fbbf4e3daf67ffbf34631dc2dd4633358d6f11e7009450). Its source is verified on Blockscout. The read-only check `node scripts/check-executor.ts` confirmed the owner, the operator, the three pool policies and the daily limits. Real fills are listed here as they happen.
 
-The static page in [`site/`](site/) lets anyone check both without installing anything. In the reader's browser it recomputes each pool's gap to the exchange from HSK Chain and public exchange data. Once the contract is deployed, it also lists every fill from the contract's events.
+The static page in [`site/`](site/) lets anyone check both without installing anything. In the reader's browser it recomputes each pool's gap to the exchange from HSK Chain and public exchange data. It also lists every fill from the contract's events.
 
 ### Tests
 
 - The contract suite includes 34 unit and fuzz tests plus 8 mainnet-fork tests against HSKSwap pools and QuoterV2.
-- The engine suite includes 339 offline tests covering decisions, chat and review, autopilot bounds, rebalancing, radar, MCP and the evidence page.
+- The engine suite includes 340 offline tests covering decisions, chat and review, autopilot bounds, rebalancing, radar, MCP and the evidence page.
 
 ## Architecture and safety
 
@@ -200,7 +211,7 @@ The Node 24 / TypeScript engine selects clips and the operator signs live swaps.
 
 | Network | AgentExecutor | Verification |
 |---|---|---|
-| HSK Chain mainnet (177) | `[deployed 2026-11-28]` | `[Blockscout link]` |
+| HSK Chain mainnet (177) | [`0x5c9722c81dAc52FeF0181cACDA0adbc3F7177F64`](https://hsk.blockscout.com/address/0x5c9722c81dAc52FeF0181cACDA0adbc3F7177F64) | [Verified source](https://hsk.blockscout.com/address/0x5c9722c81dAc52FeF0181cACDA0adbc3F7177F64?tab=contract) |
 
 HSK testnet has no HSKSwap pools. Trading rehearsals use a local mainnet fork.
 
@@ -250,7 +261,7 @@ For live setup, operator key generation and deployment, see the [engine runbook]
 
 ## Team
 
-Wayde ([@WaydeWan](https://github.com/WaydeWan)), yigel124 and Yiping-Yin. [DoraHacks team](https://dorahacks.io/build/52076/team)
+Wayde ([@WaydeWan](https://github.com/WaydeWan)), yigel124, Yiping-Yin and peidongliu. [DoraHacks team](https://dorahacks.io/build/52076/team)
 
 ## License
 
