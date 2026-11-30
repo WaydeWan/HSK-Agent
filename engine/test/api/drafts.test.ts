@@ -9,6 +9,7 @@ import { RequestError } from '../../src/api/request.ts';
 import { createRunnerRoutes } from '../../src/api/runner.ts';
 import type { RunnerApi } from '../../src/api/runner.ts';
 import { POOLS } from '../../src/config.ts';
+import { createSmartOrder, thresholdBps } from '../../src/orders/decide.ts';
 import type { MonitorRecord } from '../../src/monitor.ts';
 import { openStateStore } from '../../src/store/index.ts';
 
@@ -32,6 +33,22 @@ test('conditional drafts check the trigger against the market and carry their wi
   assert.equal(dip.validHours, 48);
   await assert.rejects(createDraft({ kind: 'buy_dip', asset: 'WBTC', side: 'buy', amountUsdt: 50,
     triggerRefPrice: 65_000 }, logDir, now, at(60_000)), status(400));
+});
+
+test('a positive worst edge is a floor that holds to the deadline and the target cannot start below', async () => {
+  const draft = (body: Record<string, unknown>) =>
+    createDraft({ kind: 'smart', asset: 'WETH', side: 'buy', amountUsdt: 50, ...body }, logDir, now, at(1700));
+  const floor = await draft({ worstEdgeBps: 30, targetEdgeBps: 30 });
+  const hour = 3_600_000;
+  const order = createSmartOrder({ id: 'floor', asset: 'WETH', side: 'buy', amountInRaw: floor.amountInRaw, createdAtMs: now(),
+    deadlineMs: now() + 24 * hour, targetEdgeBps: floor.targetEdgeBps, worstEdgeBps: floor.worstEdgeBps });
+  for (const hours of [0, 18, 23, 24]) assert.equal(thresholdBps(order, now() + hours * hour), 30);
+  assert.equal((await draft({ worstEdgeBps: 80 })).targetEdgeBps, 80);
+  assert.deepEqual([(await draft({})).targetEdgeBps, (await draft({})).worstEdgeBps], [50, -30]);
+  await assert.rejects(draft({ worstEdgeBps: 30, targetEdgeBps: 20 }), status(400));
+  await assert.rejects(draft({ worstEdgeBps: 1001 }), status(400));
+  await assert.rejects(createDraft({ kind: 'trailing_stop', asset: 'WETH', side: 'sell', amountUsdt: 50, trailingPct: 5,
+    worstEdgeBps: 10 }, logDir, now, at(2000)), status(400));
 });
 
 test('trailing-stop drafts need a live reference and a distance in range', async () => {

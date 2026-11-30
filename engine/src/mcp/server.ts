@@ -62,7 +62,9 @@ export const ENGLISH_DESCRIPTIONS: ReadonlyMap<string, string> = new Map(Object.
     + `${DCA_PERIOD_HOURS} hours (buy only; amount_usdt is the amount per period). amount_usdt is the notional in USDT. `
     + 'Optional fields, null for the engine default: deadline_hours (execution window; it starts at the trigger for '
     + 'take_profit and buy_dip), max_premium_pct (how much worse than the exchange reference a fill may be, in percent: '
-    + '0.3 means 0.3%), target_edge_bps (initial target edge; not for stop or trailing_stop), trigger_price (USDT; '
+    + '0.3 means 0.3%), min_edge_bps (every fill must beat the exchange reference by at least this many bps until the '
+    + 'deadline: "at least 0.3% better" is 30; not for stop or trailing_stop, and not together with max_premium_pct), '
+    + 'target_edge_bps (initial target edge, relaxed toward the deadline; not for stop or trailing_stop), trigger_price (USDT; '
     + 'required for stop, take_profit and buy_dip, and only for them), trailing_pct (required for trailing_stop only; 5 '
     + 'means 5%), valid_hours (take_profit and buy_dip only: how long the condition stays armed) and period_hours (dca '
     + "only; the local engine supports only its default period). The result has the draft ID, the engine's parameters "

@@ -151,9 +151,12 @@ const tools = [
     deadline_hours: optional({ type: 'number', minimum: stopWindowHours, maximum: 168,
       description: '执行窗口，单位小时。止损和移动止损的窗口固定；止盈和抄底是触发后的执行窗口；定投窗口不得超过默认定投周期。' }),
     max_premium_pct: optional({ ...nonnegative, maximum: 100 / 9,
-      description: '最多接受的不利成交价百分比，例如 0.3 表示 0.3%。按方向换算后受引擎的整数 bps 限制。' }),
+      description: '最多接受比交易所参考价差多少（百分比），例如“最多贵 0.3%”填 0.3。按方向换算后受引擎的整数 bps 限制。' }),
+    min_edge_bps: optional({ ...targetEdge,
+      description: '成交价至少要比交易所参考价好多少 bps，直到截止都不放宽，例如“至少便宜 0.3%”或“至少好 0.3%”填 30。'
+        + '不适用于止损和移动止损，不能与 max_premium_pct 同时填写。' }),
     target_edge_bps: optional({ ...targetEdge,
-      description: '智能执行、定投、止盈和抄底子单的初始目标边际，单位 bps。' }),
+      description: '智能执行、定投、止盈和抄底子单的初始目标边际，单位 bps。临近截止会逐步放宽，不是底线。' }),
     trigger_price: optional({ type: 'number', minimum: 1e-8, maximum: 1e9,
       description: '止损、止盈、抄底必填的交易所参考价触发价，单位 USDT。止盈必须高于现价，抄底必须低于现价。' }),
     trailing_pct: optional({ type: 'number', minimum: TRAILING_STOP_LIMITS.minBps / 100, maximum: TRAILING_STOP_LIMITS.maxBps / 100,
@@ -179,6 +182,10 @@ const tools = [
     }
     if (stopLike && args.target_edge_bps !== undefined) {
       throw new ToolInputError('初始目标边际不适用于止损和移动止损。');
+    }
+    if (args.min_edge_bps !== undefined && stopLike) throw new ToolInputError('最低边际不适用于止损和移动止损。');
+    if (args.min_edge_bps !== undefined && args.max_premium_pct !== undefined) {
+      throw new ToolInputError('min_edge_bps（至少好多少）和 max_premium_pct（最多差多少）只能填一个，另一个用 null。');
     }
     if (stopLike && args.deadline_hours !== undefined && args.deadline_hours !== stopWindowHours) {
       throw new ToolInputError('止损单使用引擎规定的固定执行窗口。');

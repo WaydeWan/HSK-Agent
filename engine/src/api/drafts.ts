@@ -54,13 +54,14 @@ function parseInput(body: Record<string, unknown>) {
     : numberInRange(body.maxPremiumPct, 'maxPremiumPct', 0, 100 / 9);
   const worst = maxPremiumPct === undefined ? (body.worstEdgeBps === undefined ? defaultWorst : body.worstEdgeBps)
     : maxPremiumWorstEdgeBps(side, maxPremiumPct);
-  const worstEdgeBps = numberInRange(worst, 'worstEdgeBps', -1000, 0);
+  // A positive worst edge is a floor: every fill must beat the exchange by at least that much.
+  const worstEdgeBps = numberInRange(worst, 'worstEdgeBps', -1000, stopLike ? 0 : 1000);
   if (body.worstEdgeBps !== undefined && body.worstEdgeBps !== worstEdgeBps) {
     throw new RequestError(400, 'worstEdgeBps and maxPremiumPct disagree');
   }
-  const defaultTarget = stopLike ? worstEdgeBps : SMART_ORDER_DEFAULTS.targetEdgeBps;
+  const defaultTarget = stopLike ? worstEdgeBps : Math.max(SMART_ORDER_DEFAULTS.targetEdgeBps, worstEdgeBps);
   const targetEdgeBps = numberInRange(body.targetEdgeBps === undefined ? defaultTarget : body.targetEdgeBps,
-    'targetEdgeBps', stopLike ? worstEdgeBps : 0, stopLike ? worstEdgeBps : 1000);
+    'targetEdgeBps', stopLike ? worstEdgeBps : Math.max(0, worstEdgeBps), stopLike ? worstEdgeBps : 1000);
   if (!Number.isInteger(targetEdgeBps) || !Number.isInteger(worstEdgeBps)) {
     throw new RequestError(400, 'edges must be whole basis points');
   }

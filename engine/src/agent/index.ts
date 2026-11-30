@@ -2,7 +2,8 @@ import { randomUUID } from "node:crypto";
 import { createOpenAIClient, OpenAIError } from "./openai.ts";
 import type { AssistantMessage, ChatMessage, OpenAIErrorCode, ToolCall } from "./openai.ts";
 import {
-  SYSTEM_PROMPT, detectLanguage, draftReminderFor, isDraftReminder, languageHint, replyLanguageFromUi,
+  PROPOSAL_NUDGE, SYSTEM_PROMPT, asksForProposal, claimsProposal, detectLanguage, draftReminderFor, isDraftReminder, languageHint,
+  noProposalNoteFor, replyLanguageFromUi,
 } from "./prompt.ts";
 import type { ReplyLanguage } from "./prompt.ts";
 import { dispatchTool, ToolInputError } from "./tools.ts";
@@ -155,6 +156,9 @@ export function createAgent({ backend, fetch, timeoutMs, maxToolIterations = 6 }
     const artifacts: AgentReply["artifacts"] = [];
     const usedIds = new Set<string>();
     let remaining = maxToolIterations;
+    // The arguments of this turn's successful backtests, by asset.
+    const backtests = new Map<string, string>();
+    let nudged = false;
 
     function finish(reply: string): AgentReply {
       if (artifacts.some(item => item.kind === "order_draft" || item.kind === "rebalance_plan") && !isDraftReminder(reply)) {
@@ -167,16 +171,49 @@ export function createAgent({ backend, fetch, timeoutMs, maxToolIterations = 6 }
       return { reply, language, artifacts };
     }
 
+    async function runTool(name: string, rawArguments: string, containsSecret = false): Promise<{ ok: boolean; data: JsonValue }> {
+      try {
+        if (containsSecret) throw new ToolInputError("工具参数包含疑似敏感凭证，已拒绝。");
+        if (name === "cancel_order" && !/\bcancel\b|取消|撤销|撤单|취소/i.test(input.text)) {
+          throw new ToolInputError("Ask the user to confirm the cancellation with an explicit cancel word.");
+        }
+        const data = await dispatchTool(backend, name, rawArguments);
+        const serialized = JSON.stringify(data, (_, value) => typeof value === "bigint" ? String(value) : value) ?? "null";
+        return { ok: true, data: redactJson(JSON.parse(serialized) as JsonValue, client.redact) };
+      } catch (error) {
+        return { ok: false, data: { error: error instanceof ToolInputError || error instanceof AgentBackendError
+          ? client.redact(error.message).text : "本地工具暂时无法完成该操作，请检查引擎状态后再试。" } };
+      }
+    }
+
     while (true) {
       let message: AssistantMessage;
       try {
         // The language hint goes last, after any tool results, where the model weighs it most.
-        message = await client.complete([...context, ...turn, hint], remaining > 0);
+        const nudge: ChatMessage[] = nudged ? [{ role: "system", content: PROPOSAL_NUDGE }] : [];
+        message = await client.complete([...context, ...turn, ...nudge, hint], remaining > 0);
       } catch (error) {
         return finish(MESSAGES[error instanceof OpenAIError ? error.code : "unavailable"][language]);
       }
       const calls = message.tool_calls ?? [];
-      if (!calls.length) return finish(message.content ?? MESSAGES.unavailable[language]);
+      if (!calls.length) {
+        // A model sometimes announces a setting proposal without calling the tool, which would leave no card to apply.
+        const claimed = artifacts.length === 0 && claimsProposal(message.content ?? "");
+        const wanted = artifacts.length === 0 && backtests.size > 0 && asksForProposal(input.text);
+        if (!nudged && remaining > 0 && (claimed || wanted)) {
+          nudged = true;
+          continue;
+        }
+        // Still no card although the user asked for one: propose exactly what was backtested. The user applies it or not.
+        if (wanted) {
+          for (const rawArguments of backtests.values()) {
+            const result = await runTool("propose_autogap_change", rawArguments);
+            if (result.ok) artifacts.push({ kind: "autogap_proposal", data: result.data });
+          }
+        }
+        const reply = message.content ?? MESSAGES.unavailable[language];
+        return finish(claimed && artifacts.length === 0 ? `${reply}\n\n${noProposalNoteFor(language)}` : reply);
+      }
       if (calls.length > remaining) return finish(MESSAGES.toolLimit[language]);
       const ids = new Set(calls.map(call => call.id));
       if (ids.size !== calls.length || calls.some(call => usedIds.has(call.id))) return finish(MESSAGES.unavailable[language]);
@@ -188,22 +225,13 @@ export function createAgent({ backend, fetch, timeoutMs, maxToolIterations = 6 }
       turn.push({ role: "assistant", content, tool_calls: prepared.map(call => call.safeCall) });
       for (const { safeCall, containsSecret, rawArguments } of prepared) {
         const { name } = safeCall.function;
-        let result: JsonValue;
-        try {
-          if (containsSecret) throw new ToolInputError("工具参数包含疑似敏感凭证，已拒绝。");
-          if (name === "cancel_order" && !/\bcancel\b|取消|撤销|撤单|취소/i.test(input.text)) {
-            throw new ToolInputError("Ask the user to confirm the cancellation with an explicit cancel word.");
-          }
-          const data = await dispatchTool(backend, name, rawArguments);
-          const serialized = JSON.stringify(data, (_, value) => typeof value === "bigint" ? String(value) : value) ?? "null";
-          result = redactJson(JSON.parse(serialized) as JsonValue, client.redact);
+        const outcome = await runTool(name, rawArguments, containsSecret);
+        if (outcome.ok) {
           const kind = ARTIFACT_TOOLS[name];
-          if (kind) artifacts.push({ kind, data: result });
-        } catch (error) {
-          result = { error: error instanceof ToolInputError || error instanceof AgentBackendError ? client.redact(error.message).text
-            : "本地工具暂时无法完成该操作，请检查引擎状态后再试。" };
+          if (kind) artifacts.push({ kind, data: outcome.data });
+          if (name === "backtest_autogap") backtests.set((JSON.parse(rawArguments) as { asset: string }).asset, rawArguments);
         }
-        turn.push({ role: "tool", tool_call_id: safeCall.id, content: JSON.stringify(tidyNumbers(roundForModel(result))) });
+        turn.push({ role: "tool", tool_call_id: safeCall.id, content: JSON.stringify(tidyNumbers(roundForModel(outcome.data))) });
       }
     }
   }

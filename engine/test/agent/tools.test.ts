@@ -127,6 +127,8 @@ test('draft dispatch validates order-specific settings and only creates a draft'
     { kind: 'stop', side: 'sell', trigger_price: 1e10 },
     { kind: 'stop', side: 'sell', trigger_price: 100, deadline_hours: 1 },
     { kind: 'dca', side: 'sell' }, { kind: 'dca', deadline_hours: 25 },
+    { min_edge_bps: 30, max_premium_pct: 0.3 }, { min_edge_bps: -1 },
+    { kind: 'stop', side: 'sell', trigger_price: 100, min_edge_bps: 10 },
   ]) {
     await assert.rejects(dispatchTool(backend, 'draft_order', JSON.stringify({ ...base, ...changes })), ToolInputError);
   }
@@ -134,8 +136,9 @@ test('draft dispatch validates order-specific settings and only creates a draft'
 
   const stop = { ...base, kind: 'stop', side: 'sell', trigger_price: 100, max_premium_pct: 0.3 };
   const dca = { ...base, kind: 'dca', period_hours: 48 };
-  for (const order of [base, stop, dca]) {
+  const floor = { ...base, min_edge_bps: 30 };
+  for (const order of [base, stop, dca, floor]) {
     assert.deepEqual(await dispatchTool(backend, 'draft_order', JSON.stringify(order)), { draftId: 'draft-1', active: false });
   }
-  assert.deepEqual(calls, [['draftOrder', base], ['draftOrder', stop], ['draftOrder', dca]]);
+  assert.deepEqual(calls, [['draftOrder', base], ['draftOrder', stop], ['draftOrder', dca], ['draftOrder', floor]]);
 });

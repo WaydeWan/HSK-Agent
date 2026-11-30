@@ -9,7 +9,9 @@ import { createAgent, roundForModel, tidyNumbers } from "../../src/agent/index.t
 import type { AgentBackend } from "../../src/agent/index.ts";
 import { createOpenAIClient } from "../../src/agent/openai.ts";
 import type { AssistantMessage, ChatMessage } from "../../src/agent/openai.ts";
-import { DRAFT_REMINDER, DRAFT_REMINDER_EN, DRAFT_REMINDER_KO, detectLanguage, writesChinese } from "../../src/agent/prompt.ts";
+import {
+  DRAFT_REMINDER, DRAFT_REMINDER_EN, DRAFT_REMINDER_KO, PROPOSAL_NUDGE, asksForProposal, claimsProposal, detectLanguage, writesChinese,
+} from "../../src/agent/prompt.ts";
 import { createReviewer } from "../../src/agent/review.ts";
 import { createReviewRoutes } from "../../src/api/review.ts";
 import { HIDDEN } from "../../src/agent/redact.ts";
@@ -142,6 +144,64 @@ test("draft and strategy proposal artifacts stay inactive, including when the fi
   assert.ok(result.reply.includes(DRAFT_REMINDER));
   assert.match(result.reply, /暂时不可用/);
   assert.deepEqual(result.artifacts, [{ kind: "order_draft", data: draft }, { kind: "autogap_proposal", data: proposal }]);
+});
+
+test("a reply that announces a proposal without the card is sent back once, then corrected in the open", async () => {
+  const args = { asset: "WBTC", clip_usdt: 25, cooldown_minutes: 30 };
+  const proposal = { asset: "WBTC", applied: false, changes: { clipUsdt: 25, cooldownMs: 1_800_000 } };
+  const backend = fakeBackend({
+    backtestAutoGap: async () => ({ deltaTotalUsdt: 7.88 }),
+    proposeAutoGapChange: async received => { assert.equal(received.clip_usdt, 25); return proposal; },
+  });
+  const api = model((_request, index) => {
+    if (index === 0) return call("call_backtest", "backtest_autogap", args);
+    if (index === 1) return reply("I’ve prepared the change proposal for WBTC.");
+    if (index === 2) return call("call_proposal", "propose_autogap_change", args);
+    return reply("The proposal is ready: click Apply.");
+  });
+  const agent = createAgent({ backend, fetch: api.fetch });
+  const fixed = await agent.chat("nudge", "Backtest 25 USDT clips on WBTC and propose that change.");
+  assert.equal(api.requests.length, 4);
+  assert.equal(api.requests[1].messages.filter(message => message.content === PROPOSAL_NUDGE).length, 0);
+  assert.equal(api.requests[2].messages.at(-2)?.content, PROPOSAL_NUDGE);
+  assert.deepEqual(fixed.artifacts, [{ kind: "autogap_proposal", data: proposal }]);
+  assert.ok(!fixed.reply.includes("no setting proposal was created"));
+
+  // A model that still will not call the tool gets the card for exactly what it backtested.
+  const stubborn = model((_request, index) => index === 0 ? call("call_backtest", "backtest_autogap", args)
+    : reply("I also proposed the change."));
+  const forced = await createAgent({ backend, fetch: stubborn.fetch }).chat("stubborn", "Backtest it and propose that change.");
+  assert.equal(stubborn.requests.length, 3);
+  assert.deepEqual(forced.artifacts, [{ kind: "autogap_proposal", data: proposal }]);
+  assert.ok(!forced.reply.includes("no setting proposal was created"));
+
+  // Nothing was backtested, so there is nothing to propose: the claim is corrected in the reply.
+  const empty = model(() => reply("The proposal is ready."));
+  const corrected = await createAgent({ backend, fetch: empty.fetch }).chat("empty", "Lower my risk.");
+  assert.equal(empty.requests.length, 2);
+  assert.deepEqual(corrected.artifacts, []);
+  assert.match(corrected.reply, /no setting proposal was created/);
+
+  const declined = model((_request, index) => index === 0 ? call("call_backtest", "backtest_autogap", args) : reply("Replay P&L rises by 7.88 USDT."));
+  assert.deepEqual((await createAgent({ backend, fetch: declined.fetch }).chat("declined", "只要回测，不用提议。")).artifacts, []);
+  assert.equal(declined.requests.length, 2);
+
+  const whatIf = model((_request, index) => index === 0 ? call("call_backtest", "backtest_autogap", args)
+    : reply("Replay P&L rises by 7.88 USDT. If you want, I can turn this into a proposal."));
+  const asked = await createAgent({ backend, fetch: whatIf.fetch }).chat("what-if", "What if I used 25 USDT clips on WBTC?");
+  assert.equal(whatIf.requests.length, 2);
+  assert.ok(!asked.reply.includes("no setting proposal"));
+});
+
+test("proposal claims are recognized in the three languages, offers are not", () => {
+  for (const claim of ["I have prepared the proposal.", "I also proposed the change: WBTC, 25 USDT.", "The proposal is ready.",
+    "已生成设置提案，点应用后生效。", "提案已准备好。", "WBTC 설정 제안을 준비했습니다."]) assert.ok(claimsProposal(claim), claim);
+  for (const offer of ["If you want, I can turn this into a proposal.", "需要的话，我可以帮你提出更改。", "원하시면 설정을 바꿔 드릴 수 있습니다.",
+    "Replay P&L rises by 7.88 USDT."]) assert.ok(!claimsProposal(offer), offer);
+  for (const request of ["propose that change", "提议这个更改", "그렇게 제안해 줘", "apply it"]) assert.ok(asksForProposal(request), request);
+  for (const other of ["What if I used 25 USDT clips?", "Backtest it, don't propose anything.", "只要回测，不用提议。", "백테스트만 하고 제안은 하지 마."]) {
+    assert.ok(!asksForProposal(other), other);
+  }
 });
 
 test("English messages get the English draft reminder and secret notice", async () => {

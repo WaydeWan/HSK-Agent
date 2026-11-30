@@ -72,6 +72,18 @@ test('stop and DCA drafts use the runner contract without silently accepting an 
   ]);
 });
 
+test('"at least this much better" becomes a floor, and the target never starts below it', async () => {
+  const bodies: Record<string, unknown>[] = [];
+  const backend = new HttpAgentBackend({ fetch: async (_, options) => {
+    bodies.push(JSON.parse(options!.body as string));
+    return Response.json({ id: 'draft-3' });
+  } });
+  const base = { kind: 'smart', side: 'buy', asset: 'WHSK', amount_usdt: 50, min_edge_bps: 30 } as const;
+  for (const target_edge_bps of [undefined, 10, 60]) await backend.draftOrder({ ...base, target_edge_bps });
+  assert.deepEqual(bodies.map(body => [body.worstEdgeBps, body.targetEdgeBps, body.maxPremiumPct]),
+    [[30, 30, undefined], [30, 30, undefined], [30, 60, undefined]]);
+});
+
 test('market output selects the requested asset and retains the 100 USDT tier and oracle age', async () => {
   const backend = new HttpAgentBackend({
     fetch: async url => {
@@ -103,12 +115,16 @@ test('market output selects the requested asset and retains the 100 USDT tier an
   });
 });
 
-test('positions leave out assets that were never traded', async () => {
-  const row = (buys: number, sells: number) => ({ amount: 0, buys, sells });
+test('positions leave out assets that were never traded and keep price digits', async () => {
+  const row = (buys: number, sells: number, averageCost: number | null, referencePrice: number | null) =>
+    ({ amount: 0, buys, sells, averageCost, referencePrice });
   const backend = new HttpAgentBackend({ fetch: async () => Response.json({ mode: 'live', contractBalances: { USDT: 50 },
-    assets: { WHSK: row(0, 0), WETH: row(1, 0), WBTC: row(1, 2) } }) });
-  assert.deepEqual(await backend.getPositions(), { mode: 'live', contractBalances: { USDT: 50 },
-    assets: { WETH: row(1, 0), WBTC: row(1, 2) } });
+    assets: { WHSK: row(1, 0, 0.0798962, 0.08005), WETH: row(1, 0, 1652.886, null), WBTC: row(0, 0, null, 60_000) } }) });
+  // Prices arrive as text with enough digits, so the reply repeats 0.07990 and not 0.08.
+  assert.deepEqual(await backend.getPositions(), { mode: 'live', contractBalances: { USDT: 50 }, assets: {
+    WHSK: { amount: 0, buys: 1, sells: 0, averageCost: '0.07990', referencePrice: '0.08005' },
+    WETH: { amount: 0, buys: 1, sells: 0, averageCost: '1652.89', referencePrice: null },
+  } });
 });
 
 test('an edge in words keeps the direction of its sign on both sides', () => {

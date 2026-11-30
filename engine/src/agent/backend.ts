@@ -33,6 +33,7 @@ export type DraftOrderArgs = {
   amount_usdt: number;
   deadline_hours?: number;
   max_premium_pct?: number;
+  min_edge_bps?: number;
   target_edge_bps?: number;
   trigger_price?: number;
   trailing_pct?: number;
@@ -299,15 +300,17 @@ export class HttpAgentBackend implements AgentBackend {
 
   async draftOrder(args: DraftOrderArgs) {
     const { kind, asset, side, amount_usdt, deadline_hours, target_edge_bps, trigger_price, period_hours,
-      max_premium_pct, trailing_pct, valid_hours } = args;
+      max_premium_pct, min_edge_bps, trailing_pct, valid_hours } = args;
     if (kind === 'dca' && period_hours !== undefined && period_hours !== DCA_PLAN_DEFAULTS.periodMs / HOUR_MS) {
       throw new AgentBackendError('unsupportedDcaPeriod');
     }
-    const worstEdgeBps = max_premium_pct === undefined ? undefined : maxPremiumWorstEdgeBps(side, max_premium_pct);
+    const worstEdgeBps = min_edge_bps ?? (max_premium_pct === undefined ? undefined : maxPremiumWorstEdgeBps(side, max_premium_pct));
+    // "At least this much better than the exchange" holds until the deadline, so the target cannot start below it.
+    const targetEdgeBps = min_edge_bps === undefined ? target_edge_bps : Math.max(min_edge_bps, target_edge_bps ?? min_edge_bps);
     const draft = await this.#request<Record<string, unknown>>('/api/orders/draft', {
       kind, asset, side, amountUsdt: amount_usdt, deadlineHours: deadline_hours, worstEdgeBps,
       maxPremiumPct: side === 'buy' ? max_premium_pct : undefined,
-      targetEdgeBps: target_edge_bps, triggerRefPrice: trigger_price, trailingPct: trailing_pct, validHours: valid_hours,
+      targetEdgeBps, triggerRefPrice: trigger_price, trailingPct: trailing_pct, validHours: valid_hours,
       source: this.#draftSource,
     });
     if (typeof draft?.id !== 'string' || !draft.id) throw new AgentBackendError('invalidData');
@@ -338,9 +341,14 @@ export class HttpAgentBackend implements AgentBackend {
   async getReport(orderId: string) { return this.#request(`/api/reports/${orderPathSegment(orderId)}`); }
   getScoreboard() { return this.#request('/api/scoreboard', undefined, 'execution'); }
   async getPositions() {
-    const view = await this.#request<{ assets?: Record<string, { buys: number; sells: number }> }>('/api/positions', undefined, 'execution');
+    type Row = { buys: number; sells: number; averageCost?: number | null; referencePrice?: number | null };
+    const view = await this.#request<{ assets?: Record<string, Row> }>('/api/positions', undefined, 'execution');
+    // As text, so a WHSK price is not rounded to 0.08 on the way to the reply.
+    const price = (value: number | null | undefined) => value === null || value === undefined ? null
+      : value < 1 ? value.toPrecision(4) : value.toFixed(2);
     // Assets that were never traded would only pad the answer.
-    const traded = Object.entries(view.assets ?? {}).filter(([, row]) => row.buys + row.sells > 0);
+    const traded = Object.entries(view.assets ?? {}).filter(([, row]) => row.buys + row.sells > 0)
+      .map(([asset, row]) => [asset, { ...row, averageCost: price(row.averageCost), referencePrice: price(row.referencePrice) }] as const);
     return { ...view, assets: Object.fromEntries(traded) };
   }
   getAutoGap() { return this.#request('/api/autogap', undefined, 'execution'); }
