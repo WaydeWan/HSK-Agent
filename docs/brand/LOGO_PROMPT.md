@@ -1,7 +1,7 @@
 # Nunchi logo
 
-- `nunchi-logo.svg` and `nunchi-logo.png` (512×512): the vector mark. Upper lid in green is the exchange price, which moves first. Lower lid in amber is the HSKSwap pool, which follows later. The iris sits in the gap between them.
-- To get a richer raster version from an image model (for example ChatGPT), use the prompt below.
+- `nunchi-logo.png` (512×512) and `nunchi-logo-large.png` (1254×1254): the logo, with transparent corners. The upper lid, in green candles, is the exchange price, which moves first. The lower lid, in gold candles, is the HSKSwap pool, which follows later. The iris sits in the gap between them.
+- The image came from an image model, using a prompt like the one below.
 
 ```text
 Design a square app icon for a crypto trading agent named "Nunchi" (Korean 눈치: sensing the right moment to act).

@@ -44,8 +44,8 @@ button { font: inherit; }
 .brand { gap: 0.75rem; }
 .brand-mark {
   display: block;
-  width: 40px;
-  height: 40px;
+  width: 44px;
+  height: 44px;
   border-radius: 9px;
 }
 
