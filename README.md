@@ -11,7 +11,7 @@ Nunchi is one AI trading agent on HSK Chain with two layers.
 - **The execution layer trades autonomously.** Every 10 seconds it quotes the pools, checks the exchange reference and looks for an edge. Once a user confirms an order or enables auto-gap, the engine can execute each qualifying trade without another click.
 - **The AI layer reviews and tunes the strategy.** Chat in English, Chinese or Korean, ask what the engine is waiting for, or draft an order. The AI reviews the market hourly, watches the opportunity radar and tests proposed strategy parameters on history. Optional autopilot can apply changes within fixed bounds. The AI cannot confirm orders, sign or send transactions. The contract enforces hard limits on every swap.
 
-*Nunchi* (눈치) is Korean for knowing the right moment to act. Built for the HSK Chain Horizon Hackathon (Seoul), Track 1: AI Agent Trading. [DoraHacks Build](https://dorahacks.io/build/52076)
+*Nunchi* (눈치) is Korean for knowing the right moment to act. Built for the HSK Chain Horizon Hackathon (Seoul), Track 1: AI Agent Trading. [DoraHacks Build](https://dorahacks.io/build/52076) · [Live evidence page](https://waydewan.github.io/HSK-Agent/)
 
 ## Execution layer
 
@@ -190,7 +190,7 @@ On the second fork the owner paused trading from the dashboard, observed `CONTRA
 
 `AgentExecutor` was deployed to HSK Chain mainnet on 2026-11-30 at 08:30 UTC, in block 30,840,141: [`0x5c9722c81dAc52FeF0181cACDA0adbc3F7177F64`](https://hsk.blockscout.com/address/0x5c9722c81dAc52FeF0181cACDA0adbc3F7177F64) · [deployment transaction](https://hsk.blockscout.com/tx/0x340f1337c35f993da8fbbf4e3daf67ffbf34631dc2dd4633358d6f11e7009450). Its source is verified on Blockscout. The read-only check `node scripts/check-executor.ts` confirmed the owner, the operator, the three pool policies and the daily limits. Real fills are listed here as they happen.
 
-The static page in [`site/`](site/) lets anyone check both without installing anything. In the reader's browser it recomputes each pool's gap to the exchange from HSK Chain and public exchange data. It also lists every fill from the contract's events.
+The [live evidence page](https://waydewan.github.io/HSK-Agent/) (source in [`site/`](site/)) lets anyone check both without installing anything. In the reader's browser it recomputes each pool's gap to the exchange from HSK Chain and public exchange data. It also lists every fill from the contract's events.
 
 ### Tests
 

@@ -24,7 +24,7 @@ To look at an address without editing the file, add `?executor=0x…` to the URL
 
 ## Publishing
 
-The folder is self-contained and uses relative paths, so any static host works. GitHub Pages cannot publish this folder from a branch (it accepts only the repository root or `/docs`), so the workflow `.github/workflows/pages.yml` uploads it. In the repository settings, set Pages → Source to **GitHub Actions** once.
+Published at https://waydewan.github.io/HSK-Agent/. The folder is self-contained and uses relative paths, so any static host works. GitHub Pages cannot publish this folder from a branch (it accepts only the repository root or `/docs`), so the workflow `.github/workflows/pages.yml` uploads it. In the repository settings, set Pages → Source to **GitHub Actions** once.
 
 ## Limits
 

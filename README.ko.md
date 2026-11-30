@@ -11,7 +11,7 @@ Nunchi는 HSK Chain에서 작동하는 하나의 AI 트레이딩 에이전트입
 - **실행 계층은 자율적으로 거래합니다.** 10초마다 풀 호가와 거래소 기준가를 확인해 유리하게 체결할 수 있는 엣지를 찾습니다. 사용자가 주문을 확인하거나 자동 갭 모드를 켜면, 이후 조건을 충족하는 거래는 엔진이 스스로 실행합니다.
 - **AI 계층은 시장을 검토하고 전략을 조정합니다.** 영어·중국어·한국어 채팅으로 엔진이 무엇을 기다리는지 묻거나 주문 초안을 만들 수 있습니다. AI는 매시간 시장을 검토하고 기회 레이더를 살피며, 전략 설정을 제안하기 전에 과거 데이터로 시험합니다. 범위 내 자동 적용을 켜면 정해진 한도 안에서 설정을 바꿀 수 있습니다. AI는 주문을 확인하거나 트랜잭션에 서명하거나 전송할 수 없습니다. 모든 스왑에는 컨트랙트가 정한 한도가 적용됩니다.
 
-*Nunchi*라는 이름은 상황을 읽고 행동할 때를 아는 감각인 ‘눈치’에서 따왔습니다. HSK Chain Horizon Hackathon(서울)의 Track 1: AI Agent Trading 출품작입니다. [DoraHacks 출품 페이지](https://dorahacks.io/build/52076)
+*Nunchi*라는 이름은 상황을 읽고 행동할 때를 아는 감각인 ‘눈치’에서 따왔습니다. HSK Chain Horizon Hackathon(서울)의 Track 1: AI Agent Trading 출품작입니다. [DoraHacks 출품 페이지](https://dorahacks.io/build/52076) · [공개 증거 페이지](https://waydewan.github.io/HSK-Agent/)
 
 ## 실행 계층
 
@@ -190,7 +190,7 @@ HSK 블록 30,679,016과 30,687,702에 만든 로컬 포크에서 `AgentExecutor
 
 `AgentExecutor`는 2026-11-30 08:30 UTC에 HSK Chain 메인넷 블록 30,840,141에 배포되었습니다: [`0x5c9722c81dAc52FeF0181cACDA0adbc3F7177F64`](https://hsk.blockscout.com/address/0x5c9722c81dAc52FeF0181cACDA0adbc3F7177F64) · [배포 트랜잭션](https://hsk.blockscout.com/tx/0x340f1337c35f993da8fbbf4e3daf67ffbf34631dc2dd4633358d6f11e7009450). 소스 코드는 Blockscout에서 검증되었습니다. 읽기 전용 점검 `node scripts/check-executor.ts`로 소유자, 운영자, 세 풀의 설정과 일일 한도를 확인했습니다. 실제 체결은 발생하는 대로 여기에 기록합니다.
 
-[`site/`](site/)의 정적 페이지에서는 아무것도 설치하지 않고 두 가지를 직접 확인할 수 있습니다. 이 페이지는 독자의 브라우저에서 HSK Chain과 거래소 공개 데이터로 각 풀과 거래소의 괴리를 다시 계산합니다. 컨트랙트 이벤트에서 모든 체결을 읽어 나열하기도 합니다.
+[공개 증거 페이지](https://waydewan.github.io/HSK-Agent/)(소스는 [`site/`](site/))에서는 아무것도 설치하지 않고 두 가지를 직접 확인할 수 있습니다. 이 페이지는 독자의 브라우저에서 HSK Chain과 거래소 공개 데이터로 각 풀과 거래소의 괴리를 다시 계산합니다. 컨트랙트 이벤트에서 모든 체결을 읽어 나열하기도 합니다.
 
 ### 테스트
 

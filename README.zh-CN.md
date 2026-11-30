@@ -11,7 +11,7 @@ Nunchi 是 HSK Chain 上的 AI 交易智能体，由执行层和 AI 层组成。
 - **执行层自主交易。** 引擎每 10 秒查询池子报价、核对交易所参考价，寻找有利的成交边际。用户确认订单或开启自动价差模式后，引擎会自行执行符合条件的交易，无需逐笔确认。
 - **AI 层复盘行情、调整策略。** 你可以用中文、英文或韩文询问引擎在等什么，也可以请它起草订单。AI 每小时复盘，查看机会雷达，用历史数据检验拟议的策略参数。可选的自动调整功能可以在固定范围内应用建议。AI 无权确认订单、签名或发送交易。每笔兑换都受链上合约的硬性限额约束。
 
-*Nunchi*（눈치）在韩语里指看准行动时机。本项目参加 HSK Chain Horizon Hackathon（首尔）Track 1「AI Agent Trading」。[DoraHacks 项目页](https://dorahacks.io/build/52076)
+*Nunchi*（눈치）在韩语里指看准行动时机。本项目参加 HSK Chain Horizon Hackathon（首尔）Track 1「AI Agent Trading」。[DoraHacks 项目页](https://dorahacks.io/build/52076) · [公开证据页](https://waydewan.github.io/HSK-Agent/)
 
 ## 执行层
 
@@ -190,7 +190,7 @@ node src/replay/resting.ts --data-dir ../research/data/extended --offset-bps "30
 
 `AgentExecutor` 已于 2026-11-30 08:30 UTC 部署到 HSK Chain 主网，区块 30,840,141：[`0x5c9722c81dAc52FeF0181cACDA0adbc3F7177F64`](https://hsk.blockscout.com/address/0x5c9722c81dAc52FeF0181cACDA0adbc3F7177F64) · [部署交易](https://hsk.blockscout.com/tx/0x340f1337c35f993da8fbbf4e3daf67ffbf34631dc2dd4633358d6f11e7009450)。源码已在 Blockscout 验证。只读检查 `node scripts/check-executor.ts` 确认了所有者、操作者、三个池子的设置和每日限额。真实成交发生后会列在这里。
 
-[`site/`](site/) 里的静态页面让任何人不用安装就能核对这两项。它在读者的浏览器里用 HSK Chain 和交易所公开数据重新计算各池与交易所的价差。它还会从合约事件里列出每一笔成交。
+[公开证据页](https://waydewan.github.io/HSK-Agent/)（源码在 [`site/`](site/)）让任何人不用安装就能核对这两项。它在读者的浏览器里用 HSK Chain 和交易所公开数据重新计算各池与交易所的价差。它还会从合约事件里列出每一笔成交。
 
 ### 测试
 
