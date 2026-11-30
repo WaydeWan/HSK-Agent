@@ -1,4 +1,4 @@
-// Live evidence page. Everything is read in the visitor's browser from HSK Chain's public RPC and from public
+// Public evidence page. Everything is read in the visitor's browser from HSK Chain's public RPC and from public
 // exchange APIs; the explorer is only linked to. Text from those sources reaches the page through textContent only.
 import {
   EXECUTED_TOPIC, SWAP_TOPIC, axisBound, decodeExecuted, decodeSlot0, decodeSwap, describeFill, edgeBps, formatAge,
@@ -6,8 +6,9 @@ import {
 } from './lib.js';
 
 const CONFIG = {
-  // AgentExecutor on HSK Chain mainnet.
+  // AgentExecutor on HSK Chain mainnet. The page links to it and, with showFills, lists the fills in its events.
   executor: '0x5c9722c81dAc52FeF0181cACDA0adbc3F7177F64',
+  showFills: false,
   // Block the executor was deployed in. With null the page reads its fills for the charted window only.
   executorFromBlock: 30_840_141,
   rpc: ['https://mainnet.hsk.xyz', 'https://mainnet02.hashkeychain.net'],
@@ -29,7 +30,8 @@ const CONFIG = {
 // ?executor=0x… looks at another address. That is a preview: the page then makes no claim that the address is Nunchi's.
 const requested = new URLSearchParams(location.search).get('executor') ?? '';
 const preview = /^0x[0-9a-fA-F]{40}$/.test(requested) && requested.toLowerCase() !== CONFIG.executor.toLowerCase() ? requested : null;
-const executor = preview ?? CONFIG.executor;
+// The address whose fills the page lists, or null to leave that section out.
+const executor = preview ?? (CONFIG.showFills ? CONFIG.executor : null);
 const executorFromBlock = preview ? null : CONFIG.executorFromBlock;
 
 const state = {
@@ -473,16 +475,12 @@ function renderCharts() {
 function renderFills() {
   const host = document.getElementById('fills');
   const link = document.getElementById('contract-link');
-  document.getElementById('fills-title').textContent = preview ? 'Fills of a previewed address' : 'Nunchi’s fills on mainnet';
-  if (!executor) {
-    host.replaceChildren(el('div', { class: 'card notice' },
-      el('strong', { text: 'The executor contract is not on mainnet yet.' }),
-      'Once it is deployed, this section lists its fills straight from its events, with a link to each transaction. Until then the engine runs in shadow mode: live prices, simulated fills.'));
-    return;
-  }
-  link.href = `${CONFIG.explorer}/address/${executor}`;
+  link.href = `${CONFIG.explorer}/address/${preview ?? CONFIG.executor}`;
   link.textContent = preview ? 'Previewed address' : 'Contract';
   link.hidden = false;
+  for (const id of ['fills-section', 'fills-note']) document.getElementById(id).hidden = !executor;
+  if (!executor) return;
+  document.getElementById('fills-title').textContent = preview ? 'Fills of a previewed address' : 'Nunchi’s fills on mainnet';
   const scope = executorFromBlock === null ? `in the last ${CONFIG.windowDays} days` : `since block ${executorFromBlock.toLocaleString('en-US')}`;
   const parts = [preview && el('div', { class: 'card notice' },
     el('strong', { text: `Preview of ${executor}` }),

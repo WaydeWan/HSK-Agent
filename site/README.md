@@ -1,12 +1,11 @@
-# Live evidence page
+# Public evidence page
 
 A static page that lets anyone check Nunchi's claims without installing anything. The visitor's browser reads everything itself:
 
 - **Pool prices and trades** from HSK Chain mainnet through the public RPC (`slot0` and `Swap` events of the three main HSKSwap pools).
 - **Exchange prices** from Binance (ETH, BTC) and Gate (HSK). These are the two exchanges whose public APIs a browser can call directly.
-- **Nunchi's fills** from the `Executed` events of the `AgentExecutor` contract. Each fill's price is the one the contract recorded, and it is compared with the close of the last full one-minute exchange bar before its block.
 
-It shows the gap between each pool and the exchange right now, the same gap over the last seven days, and every fill with its transaction link. There is no build step and no server of ours behind it.
+It shows the gap between each pool and the exchange right now, and the same gap over the last seven days. There is no build step and no server of ours behind it.
 
 ## Preview
 
@@ -18,9 +17,9 @@ Then open `http://127.0.0.1:8790/`.
 
 ## The contract
 
-`CONFIG.executor` and `CONFIG.executorFromBlock` in `app.js` hold the mainnet contract and its deployment block (30,840,141), so the page lists every fill since deployment. With `executorFromBlock` set to null it lists the fills of the last seven days.
+`CONFIG.executor` and `CONFIG.executorFromBlock` in `app.js` hold the mainnet contract and its deployment block (30,840,141). The page links to the contract. With `CONFIG.showFills` set to true it also lists the fills in the contract's `Executed` events: each fill's price is the one the contract recorded, compared with the close of the last full one-minute exchange bar before its block.
 
-To look at an address without editing the file, add `?executor=0x…` to the URL. The page then labels everything as a preview of that address and makes no claim that it is Nunchi's.
+To list the fills of an address without editing the file, add `?executor=0x…` to the URL. The page then labels everything as a preview of that address and makes no claim that it is Nunchi's.
 
 ## Publishing
 
