@@ -55,6 +55,18 @@ export type BacktestAutoGapArgs = ProposeAutoGapArgs;
 export { AUTO_GAP_SETTING_KEYS };
 export type { AutoGapSettingKey };
 
+/** An edge's sign is easy to misread in prose: a pool mid below the exchange can still be a worse buy after the fee.
+ * The chat model therefore gets the direction of each quoted edge in words as well as in bps. */
+export function edgeInWords(side: OrderSide, edge: number | null | undefined): string | null {
+  if (edge === null || edge === undefined || !Number.isFinite(edge)) return null;
+  const bps = Math.abs(edge).toFixed(1);
+  if (bps === '0.0') return `${side === 'buy' ? 'buying' : 'selling'} now matches the exchange reference`;
+  if (side === 'buy') {
+    return `buying now costs ${bps} bps ${edge > 0 ? 'less than the exchange reference (better)' : 'more than the exchange reference (worse)'}`;
+  }
+  return `selling now gets ${bps} bps ${edge > 0 ? 'more than the exchange reference (better)' : 'less than the exchange reference (worse)'}`;
+}
+
 export function autoGapChanges(args: Omit<ProposeAutoGapArgs, 'asset'>) {
   const proposed: Record<AutoGapSettingKey, number | boolean | undefined> = {
     enabled: args.enabled, entryEdgeBps: args.entry_edge_bps, takeProfitEdgeBps: args.take_profit_edge_bps,
@@ -251,6 +263,8 @@ export class HttpAgentBackend implements AgentBackend {
         quoteSizeUsdt: EDGE_SIZE_USDT,
         buyEdgeBps: quote?.buyEdgeBps ?? null,
         sellEdgeBps: quote?.sellEdgeBps ?? null,
+        buyVsExchange: edgeInWords('buy', quote?.buyEdgeBps),
+        sellVsExchange: edgeInWords('sell', quote?.sellEdgeBps),
         oracle: record.oracle ? {
           feed: record.oracle.feed,
           priceUsd: record.oracle.priceUsd,

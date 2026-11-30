@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { HttpAgentBackend } from '../../src/agent/backend.ts';
+import { HttpAgentBackend, edgeInWords } from '../../src/agent/backend.ts';
 import { CHAIN_ID, POOLS, USDT } from '../../src/config.ts';
 
 test('the local backend uses the documented read and draft/cancel endpoints', async () => {
@@ -94,9 +94,20 @@ test('market output selects the requested asset and retains the 100 USDT tier an
       timestamp: '2026-11-26T01:00:00.000Z', ageSeconds: 31, stale: true,
       poolMid: 2600, refMid: 2590, gapBps: 38.6, referenceReliable: false,
       quoteSizeUsdt: 100, buyEdgeBps: -45, sellEdgeBps: 30,
+      buyVsExchange: 'buying now costs 45.0 bps more than the exchange reference (worse)',
+      sellVsExchange: 'selling now gets 30.0 bps more than the exchange reference (better)',
       oracle: { feed: 'ETH/USD', priceUsd: 2594, ageSecondsAtSample: '8' },
     },
   });
+});
+
+test('an edge in words keeps the direction of its sign on both sides', () => {
+  assert.equal(edgeInWords('buy', 12.34), 'buying now costs 12.3 bps less than the exchange reference (better)');
+  assert.equal(edgeInWords('buy', -31.3), 'buying now costs 31.3 bps more than the exchange reference (worse)');
+  assert.equal(edgeInWords('sell', 8), 'selling now gets 8.0 bps more than the exchange reference (better)');
+  assert.equal(edgeInWords('sell', -79.2), 'selling now gets 79.2 bps less than the exchange reference (worse)');
+  assert.equal(edgeInWords('buy', -0.04), 'buying now matches the exchange reference');
+  for (const missing of [null, undefined, Number.NaN]) assert.equal(edgeInWords('sell', missing), null);
 });
 
 test('tools replay engine-unit changes and attach comparisons including a switch alone', async () => {
