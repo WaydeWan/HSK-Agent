@@ -30,7 +30,7 @@ HSKSwap 主池经常比交易所慢几个小时。Nunchi 用这段时差选择�
 |---|---|---|
 | 行情监控与参考价 | 主循环每 10 秒读取三个 HSKSwap V3 主池的 QuoterV2 买卖报价。六家交易所各覆盖部分资产，每个资产配置四家。引擎过滤过时报价、取中位数并检查分歧，另与最近一次 APRO 读数比较。APRO 默认每 60 秒刷新。 | `src/monitor.ts`、`src/chain/`、`src/feeds/`、`src/reference.ts` |
 | 订单与条件触发 | 比较不同分笔金额的边际，选择合格报价并计算最低回收额。止盈、抄底在交易所价格达标后启动智能执行窗口。移动止损跟踪交易所最高参考价，触发后进入紧急卖出窗口。 | `src/orders/types.ts`、`src/orders/decide.ts` |
-| 智能调仓 | 按交易所参考价计算持仓与目标权重之差，跳过小于门槛的偏差，按先卖后买的顺序生成智能执行单草稿。合约入金后默认读取合约余额，影子模式由用户提供持仓。 | `src/api/rebalance.ts`、`src/api/runner.ts` |
+| 智能调仓 | 按交易所参考价计算持仓与目标权重之差，跳过小于门槛的偏差，按先卖后买的顺序生成智能执行单草稿。合约里有余额时默认读取合约余额，影子模式由用户提供持仓。 | `src/api/rebalance.ts`、`src/api/runner.ts` |
 | 待确认草稿 | 网页、对话和 MCP 共用同一份内存草稿列表。用户可在「订单 → 待确认草稿」确认或丢弃，草稿 15 分钟后过期。确认后的订单和定投计划写入引擎状态。 | `src/api/drafts.ts`、`src/api/runner.ts`、`web/execution.js` |
 | 自动价差模式 | 每种资产有独立的交易预算和库存上限。同资产有活跃用户订单时让其优先。卡片列出等待原因、退出条件和按当前池子报价估算的平仓盈亏。 | `src/autogap/`、`src/api/runner.ts`、`web/execution.js` |
 | 执行与风控 | 影子模式读取主网行情并模拟成交。链上执行检查参考价、池价跳变、日亏损、连续失败、RPC 错误率和急停状态，发送前做 `eth_call` 模拟。主网启动须显式指定 `--confirm-mainnet`。 | `src/runner/`、`src/risk/`、`src/exec/` |
@@ -82,12 +82,9 @@ HSKSwap 主池经常比交易所慢几个小时。Nunchi 用这段时差选择�
 | 东西 | 谁持有 | 放在哪 | 能做什么 |
 |---|---|---|---|
 | 所有者钱包 | 项目负责人（在自己的 MetaMask 里新建的账户） | MetaMask，私钥不进项目文件 | 存入、修改限额、暂停或恢复、提取资金 |
-| 出资 | 出资队友 | 从交易所或官方跨链桥转到所有者地址 | 只转账，不交换任何助记词或私钥 |
 | 机器人密钥 | 运行引擎的电脑 | 那台电脑的 `.env` | 在执行合约上只能调用 `execute` 和 `pause`，钱包里只放 Gas |
 | OpenAI key | 运行引擎的电脑 | 那台电脑的 `.env` | 只用于对话和 AI 复盘 |
 | 合约地址、钱包公开地址 | 公开 | README、浏览器 | 任何人都可以查看 |
-
-**助记词和私钥永远不在队友之间传递，也不发给 AI。**
 
 ## 数据与证据
 
@@ -111,7 +108,7 @@ HSKSwap 主池经常比交易所慢几个小时。Nunchi 用这段时差选择�
 ## 目录
 
 ```
-docs/        PLAN.md（计划）· ARCHITECTURE.md（本文）· TEAMMATE_WALLET_GUIDE.md（钱包指南）· codex/（给 Codex 的任务说明）
+docs/        ARCHITECTURE.md（本文）· SUBMISSION.md（提交文案）· DEMO_SCRIPT.md（视频脚本）· codex/（给 Codex 的任务说明）
 research/    分析脚本、数据、FINDINGS.md
 engine/      引擎、接口、网页（见 engine/README.md）
 contracts/   AgentExecutor 合约（见 contracts/README.md）
