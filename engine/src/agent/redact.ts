@@ -10,7 +10,7 @@ const separator = String.raw`(?:${space}+|${space}*[,，、;；]${space}*)`;
 const word = String.raw`[\p{L}][\p{L}\p{M}]*`;
 const phrase = `(?:${word}(?:${separator}${word}){23}|${word}(?:${separator}${word}){11})`;
 const labeledPhrase = new RegExp(
-  String.raw`((?:\b(?:seed[ _-]*phrase|recovery[ _-]*(?:phrase|words)|mnemonic(?:[ _-]*(?:phrase|words))?)\b|助记词|恢复短语)["']?\s*(?:[:=：]|\b(?:is|are)\b|是)\s*["'\u0060“‘]?)${phrase}(?![\p{L}\p{M}])`,
+  String.raw`((?:\b(?:seed[ _-]*phrase|recovery[ _-]*(?:phrase|words)|mnemonic(?:[ _-]*(?:phrase|words))?)\b|助记词|恢复短语|(?:시드|복구)\s*(?:구문|문구)|니모닉)["']?\s*(?:[:=：]|\b(?:is|are)\b|是|은|는)\s*["'\u0060“‘]?)${phrase}(?![\p{L}\p{M}])`,
   'giu',
 );
 const delimitedPhrase = new RegExp(
@@ -18,6 +18,9 @@ const delimitedPhrase = new RegExp(
   'gmu',
 );
 const ordinaryProse = /^(?:i|we|he|she|they|the|a|an|and|of|to|is|are|what|how|please|would|could|should)$/i;
+// A mnemonic is a bare list of words. A sentence that names a market asset, or ends in a Korean verb, is prose.
+const marketWord = /^(?:WETH|WBTC|WHSK|USDT|HSKSwap|HSK|ETH|BTC|APRO|DEX|DCA|AI|Nunchi)(?![A-Za-z])/;
+const koreanEnding = /[가-힣](?:니다|니까|세요|어요|아요|해요|나요|까요|가요|예요|에요|지요|한다|된다|이다|있다|없다|않다|줘요|줄래|할까|될까|을까|인가|는지|죠|줘)$/u;
 const englishSeparator = new RegExp(String.raw`^(?:${separator}|"\s*,\s*")$`, 'u');
 
 // Cover English wordlist runs embedded in prose and JSON. No checksum is
@@ -66,7 +69,8 @@ export function redactSecrets(text: string, apiKey?: string): { text: string; fo
     .replace(labeledPhrase, `$1${HIDDEN}`)
     .replace(delimitedPhrase, (match, boundary: string, indent: string, candidate: string) => {
       const words = candidate.split(new RegExp(separator, 'u'));
-      return words.some(token => ordinaryProse.test(token)) ? match : boundary + indent + HIDDEN;
+      const prose = words.some(token => ordinaryProse.test(token) || marketWord.test(token)) || koreanEnding.test(words.at(-1)!);
+      return prose ? match : boundary + indent + HIDDEN;
     });
   return { text, found: text !== original };
 }

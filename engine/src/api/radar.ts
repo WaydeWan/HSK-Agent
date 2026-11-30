@@ -132,11 +132,16 @@ export function radarReviewSummary(overview: RadarOverview, nowMs: number) {
   const newPools = (scan?.newPools ?? []).filter(pool =>
     pool.createdAtMs !== null && pool.createdAtMs >= nowMs - DAY_MS && pool.createdAtMs <= nowMs);
   const cross = scan?.crossDex;
+  // A price the radar lacked is named as such, so the model does not report it as a broken price feed.
+  const withoutPrice = scan ? ASSETS.filter(asset => scan.prices[asset] === null) : [];
+  const errors = compact.errors.filter(error => !withoutPrice.length || error.source !== 'prices');
   return {
-    updatedAtMs: compact.updatedAtMs, opportunities: compact.opportunities.slice(0, 5),
+    // The main pools are left out: the review has their quotes, and the model took them for cross-DEX routes.
+    updatedAtMs: compact.updatedAtMs, opportunities: compact.opportunities.filter(item => item.kind !== 'main_pool').slice(0, 5),
     newPoolCount24h: newPools.length, newPools24h: newPools.slice(0, 5).map(compactPool),
-    bestCrossDex: cross?.best ? { sizeUsdt: cross.best.sizeUsdt, ...compactRoute(cross.best), executableByNunchi: false } : null,
-    anyProfitable: cross?.anyProfitable ?? null, errorCount: compact.errorCount, errors: compact.errors,
+    bestCrossDex: cross?.best ? { pair: 'WHSK/USDT', sizeUsdt: cross.best.sizeUsdt, ...compactRoute(cross.best), executableByNunchi: false } : null,
+    anyProfitable: cross?.anyProfitable ?? null, assetsWithoutRadarPrice: withoutPrice,
+    errorCount: compact.errorCount - (compact.errors.length - errors.length), errors,
   };
 }
 

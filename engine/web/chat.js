@@ -14,14 +14,18 @@ const kindNames = {
 };
 const phrase = /^[\p{L}\p{M}]+(?:[\s\u200b,，、;；]+[\p{L}\p{M}]+){11,23}[.!。]?$/u;
 const ordinaryProse = /\b(?:i|we|he|she|they|the|a|an|and|of|to|is|are|what|how|please|would|could|should)\b/i;
+// A mnemonic is a bare list of words. A sentence that names a market asset, or ends in a Korean verb, is prose.
+// The engine applies the same rules (src/agent/redact.ts).
+const marketWord = /(?:^|[^\p{L}\p{M}])(?:WETH|WBTC|WHSK|USDT|HSKSwap|HSK|ETH|BTC|APRO|DEX|DCA|AI|Nunchi)(?![A-Za-z])/u;
+const koreanEnding = /[가-힣](?:니다|니까|세요|어요|아요|해요|나요|까요|가요|예요|에요|지요|한다|된다|이다|있다|없다|않다|줘요|줄래|할까|될까|을까|인가|는지|죠|줘)[.!。]?$/u;
 
 export function looksLikeWalletSecret(text, words = new Set()) {
   if (/(?<![\da-f])(?:0x)?[\da-f]{64}(?![\da-f])/i.test(text)) return true;
-  const labeled = text.match(/(?:seed[ _-]*phrase|recovery[ _-]*(?:phrase|words)|mnemonic|助记词|恢复短语)\s*[:=：]\s*(.+)/is);
+  const labeled = text.match(/(?:seed[ _-]*phrase|recovery[ _-]*(?:phrase|words)|mnemonic|助记词|恢复短语|(?:시드|복구)\s*(?:구문|문구)|니모닉)\s*[:=：]\s*(.+)/is);
   if (labeled && phrase.test(labeled[1].trim().replace(/^["'“‘`]|["'”’`]$/g, ''))) return true;
   if (text.split(/\r?\n/).some(line => {
     const candidate = line.trim().replace(/^["'“‘`]|["'”’`]$/g, '');
-    return phrase.test(candidate) && !ordinaryProse.test(candidate);
+    return phrase.test(candidate) && !ordinaryProse.test(candidate) && !marketWord.test(candidate) && !koreanEnding.test(candidate);
   })) return true;
 
   let count = 0;

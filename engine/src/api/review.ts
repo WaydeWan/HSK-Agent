@@ -1,4 +1,4 @@
-import { AUTO_GAP_SETTING_KEYS } from '../agent/backend.ts';
+import { AUTO_GAP_SETTING_KEYS, edgeInWords } from '../agent/backend.ts';
 import type { AutoGapSettingKey } from '../agent/backend.ts';
 import { roundForModel, tidyNumbers } from '../agent/index.ts';
 import { createOpenAIClient } from '../agent/openai.ts';
@@ -43,18 +43,27 @@ function finite(values: (number | null | undefined)[]) {
 
 type Status = ReturnType<typeof autoGapOverview>[Asset]['status'];
 
+/** The pool against the exchange in words, so the model cannot flip the sign. */
+export function gapInWords(gapBps: unknown) {
+  if (typeof gapBps !== 'number' || !Number.isFinite(gapBps)) return 'unknown';
+  const bps = Math.round(Math.abs(gapBps));
+  return bps === 0 ? 'the pool is level with the exchange' : `the pool is ${bps} bps ${gapBps > 0 ? 'above' : 'below'} the exchange`;
+}
+
 /** One plain sentence of what the rules are doing for an asset, so the model cannot mistake holding for buying. */
-function engineState(enabled: boolean, inventoryUsdt: number | null, status: Status) {
-  const round = (value: number | null) => value === null ? 'unknown' : String(Math.round(value));
-  const parts = [inventoryUsdt ? `holding about ${inventoryUsdt.toFixed(2)} USDT (exchange price)` : 'no position'];
+function engineState(enabled: boolean, held: boolean, inventoryUsdt: number | null, status: Status) {
+  const parts = [!held ? 'no position' : `holding a position worth ${inventoryUsdt === null ? 'an unknown amount' : `about ${inventoryUsdt.toFixed(2)} USDT`} (exchange price)`];
+  // For a position, why it is not sold comes first; the entry rule matters only for adding to it.
+  if (status.exit) {
+    const { met, currentSellEdgeBps, requiredSellEdgeBps } = status.exit;
+    const rule = status.exit.rule.replace('_', ' ');
+    parts.push(met ? `selling now under the ${rule} rule`
+      : `not selling: the pool is not expensive enough (${edgeInWords('sell', currentSellEdgeBps) ?? 'no sell quote'}, after fee and price impact; the ${rule} rule ${requiredSellEdgeBps < 0 ? `accepts at most ${-requiredSellEdgeBps} bps less` : `needs at least ${requiredSellEdgeBps} bps more`})`);
+  }
   const block = status.entry.blockedBy;
   parts.push(block === null ? 'buying now: the buy edge meets the entry threshold'
-    : block === 'edge' ? `not buying: needs a ${status.entry.requiredBuyEdgeBps} bps buy edge, now ${round(status.entry.currentBuyEdgeBps)} bps`
+    : block === 'edge' ? `not buying${held ? ' more' : ''}: the pool is not cheap enough (${edgeInWords('buy', status.entry.currentBuyEdgeBps)}, after fee and price impact; the rule needs at least ${status.entry.requiredBuyEdgeBps} bps less)`
     : `not buying: ${block === 'disabled' && !enabled ? 'auto-gap is off for this asset' : block.replace('_', ' ')}`);
-  if (status.exit) {
-    parts.push(status.exit.met ? `selling now under the ${status.exit.rule.replace('_', ' ')} rule`
-      : `not selling: the ${status.exit.rule.replace('_', ' ')} rule needs ${status.exit.requiredSellEdgeBps} bps, now ${round(status.exit.currentSellEdgeBps)} bps`);
-  }
   return parts.join('; ');
 }
 
@@ -69,9 +78,10 @@ function historyStats(points: HistoryPoint[], nowMs: number) {
   const change = (from: number | null) => from && last ? (last / from - 1) * 100 : null;
   return {
     samples: points.length,
-    gapBps: { min: gaps.length ? Math.min(...gaps) : null, median: median(gaps), max: gaps.length ? Math.max(...gaps) : null },
-    buyEdgeMaxBps: buys.length ? Math.max(...buys) : null,
-    sellEdgeMaxBps: sells.length ? Math.max(...sells) : null,
+    /** Positive: the pool was above the exchange. */
+    poolAboveExchangeBps: { min: gaps.length ? Math.min(...gaps) : null, median: median(gaps), max: gaps.length ? Math.max(...gaps) : null },
+    bestBuyEdgeBps: buys.length ? Math.max(...buys) : null,
+    bestSellEdgeBps: sells.length ? Math.max(...sells) : null,
     shareOfTimeSellEdgeAbove0: sells.length ? sells.filter(value => value > 0).length / sells.length : null,
     exchangeChange1hPct: change(hourAgo),
     exchangeChange24hPct: change(first),
@@ -117,38 +127,53 @@ export function createReviewDeps({ runner, now, readMarket, readHistory, radar }
       const risk = riskOverview(runner);
       const state = runner.store.state;
       const assets: Record<string, unknown> = {};
+      /** One line per asset, first in the input, so that numbers of different assets are not mixed up. */
+      const facts: string[] = [];
       for (const asset of ASSETS) {
         const record = market[asset];
         const quote = record?.quotes?.find(item => item?.sizeUsdt === SUMMARY_CONFIG.edgeSizeUsdt);
         const entry = overview[asset];
-        const { config } = entry;
+        const { config, status } = entry;
+        const held = entry.state.inventoryRaw > 0n;
+        const costUsdt = Number(entry.state.costBasisUsdtRaw) / 10 ** USDT.decimals;
         const points = (await readHistory(asset, 24, 288, nowMs) ?? []) as HistoryPoint[];
+        const poolVsExchange = gapInWords(record?.gapBps);
+        const buyNow = edgeInWords('buy', quote?.buyEdgeBps) ?? 'no quote';
+        const sellNow = edgeInWords('sell', quote?.sellEdgeBps) ?? 'no quote';
+        const doing = engineState(config.enabled, held, entry.inventoryUsdt, status);
+        facts.push(`${asset}: ${poolVsExchange}. For ${SUMMARY_CONFIG.edgeSizeUsdt} USDT, after fee and price impact, ${buyNow}; ${sellNow}. Engine: ${doing}.`);
         assets[asset] = {
           market: record ? {
-            poolMid: record.poolMid ?? null, exchangeReference: record.refMid ?? null, gapBps: record.gapBps ?? null,
+            poolMid: record.poolMid ?? null, exchangeReference: record.refMid ?? null, poolVsExchange,
             ageSeconds: record.ageSeconds ?? null, stale: record.stale ?? null,
             referenceReliable: record.flags?.noReference === false && record.flags?.unreliableReference === false,
-            quoteSizeUsdt: SUMMARY_CONFIG.edgeSizeUsdt, buyEdgeBps: quote?.buyEdgeBps ?? null, sellEdgeBps: quote?.sellEdgeBps ?? null,
+            quoteSizeUsdt: SUMMARY_CONFIG.edgeSizeUsdt, buyNow, sellNow,
           } : null,
           last24h: historyStats(points, nowMs),
-          engineState: engineState(config.enabled, entry.inventoryUsdt, entry.status),
+          engineState: doing,
+          // Without inventory there is no position, no exit and no open profit or loss to describe.
+          position: held ? {
+            valueAtExchangeUsdt: entry.inventoryUsdt, costUsdt,
+            unrealizedPnlUsdt: entry.inventoryUsdt === null ? null : entry.inventoryUsdt - costUsdt,
+            exit: status.exit && { ...status.exit, ifSoldNowUsdt: undefined,
+              profitIfSoldNowUsdt: status.exit.ifSoldNowUsdt === null ? null : status.exit.ifSoldNowUsdt - entry.state.realizedPnlUsdt },
+            exitRules: {
+              maxHoldHours: config.maxHoldMs / HOUR_MS, unwindEdgeBps: config.unwindEdgeBps,
+              hardUnwindHours: config.hardUnwindMs / HOUR_MS, urgentExitEdgeBps: URGENT_EXIT_EDGE_BPS,
+            },
+          } : 'none',
           autoGap: {
             enabled: config.enabled,
             settings: {
               entryEdgeBps: config.entryEdgeBps, takeProfitEdgeBps: config.takeProfitEdgeBps, clipUsdt: config.clipUsdt,
               maxInventoryUsdt: config.maxInventoryUsdt, cooldownMinutes: config.cooldownMs / 60_000, stopLossBps: config.stopLossBps,
             },
-            exitRules: {
-              maxHoldHours: config.maxHoldMs / HOUR_MS, unwindEdgeBps: config.unwindEdgeBps,
-              hardUnwindHours: config.hardUnwindMs / HOUR_MS, urgentExitEdgeBps: URGENT_EXIT_EDGE_BPS,
+            // With auto-gap off, the entry numbers are beside the point.
+            entry: config.enabled ? status.entry : { blockedBy: status.entry.blockedBy },
+            resultsSoFar: {
+              fills: entry.state.fills.length, closedTradesPnlUsdt: entry.state.realizedPnlUsdt,
+              edgeCapturedUsdt: entry.pnl.edgeCaptureUsdt, priceMovesWhileHoldingUsdt: entry.pnl.inventoryDriftUsdt,
             },
-            inventoryUsdtAtExchange: entry.inventoryUsdt,
-            costBasisUsdt: Number(entry.state.costBasisUsdtRaw) / 10 ** USDT.decimals,
-            realizedPnlUsdt: entry.state.realizedPnlUsdt,
-            paperPnlUsdt: entry.pnl.totalUsdt, edgeCaptureUsdt: entry.pnl.edgeCaptureUsdt,
-            inventoryDriftUsdt: entry.pnl.inventoryDriftUsdt,
-            fills: entry.state.fills.length,
-            status: entry.status,
           },
           activeUserOrders: Object.values(state.orders).filter(order => order.status === 'active' && order.asset === asset)
             .map(order => ({ kind: order.kind, side: order.side, progress: Number(order.filledInRaw) / Number(order.amountInRaw) })),
@@ -161,7 +186,7 @@ export function createReviewDeps({ runner, now, readMarket, readHistory, radar }
       }));
       const snapshot = {
         generatedAtUtc: new Date(nowMs).toISOString(), mode: runner.mode, evidence: runner.evidence ?? SHADOW_EVIDENCE,
-        assets,
+        facts, assets,
         radar: radar ? radarReviewSummary(radarOverview(runner, radar, nowMs), nowMs) : null,
         risk: {
           paused: risk.paused, tradingAllowed: risk.verdict.allowed, reasons: risk.verdict.reasons,

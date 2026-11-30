@@ -41,6 +41,22 @@ test('redacts bare and prefixed private keys, configured keys, and token-shaped 
   });
 });
 
+test('keeps Korean sentences of twelve or twenty-four words and still hides a Korean mnemonic', () => {
+  const samples = [
+    '지금 이더리움을 사면 거래소보다 비싸게 사는 건지 이유와 함께 자세히 설명해 주세요',
+    '풀 가격이 거래소보다 아직 낮지만 진입 기준에는 못 미쳐 엔진은 계속 기다립니다.',
+    '섀도 모드에서 엔진은 WETH 포지션을 보유한 채 매도를 기다리고 있으며 풀 가격이 아직 충분히 비싸지 않아 팔지 못하고 WHSK와 WBTC는 진입 기준에 못 미칩니다.',
+  ];
+  for (const text of samples) {
+    assert.ok([12, 24].includes(text.split(' ').length));
+    assert.deepEqual(redactSecrets(text), { text, found: false });
+  }
+  const korean = '가격 가난 가능 가득 가르침 가뭄 가방 가상 가슴 가운데 가을 가이드';
+  assert.deepEqual(redactSecrets(korean), { text: hidden, found: true });
+  assert.deepEqual(redactSecrets(`시드 구문은 ${korean}. 지워 줘.`), { text: `시드 구문은 ${hidden}. 지워 줘.`, found: true });
+  assert.deepEqual(redactSecrets(`니모닉: ${korean}`), { text: `니모닉: ${hidden}`, found: true });
+});
+
 test('preserves public token addresses and ordinary Chinese and English requests', () => {
   const samples = [
     `查一下 0x${sampleHex.slice(0, 40)} 的地址。`,

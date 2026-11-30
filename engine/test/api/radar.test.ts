@@ -88,9 +88,15 @@ test('radar routes share a read-only scan, merge fresh edges in descending bps a
   assert.ok(chat.newPools[0].label.includes(scan.newPools[0].token0.address));
   assert.ok(chat.newPools[0].label.includes(scan.newPools[0].token1.address));
   const review = radarReviewSummary(result, now());
-  assert.equal(review.opportunities.length, 5);
+  assert.deepEqual(review.opportunities.map(row => row.kind), ['cross_dex', 'new_pool']);
   assert.equal(review.anyProfitable, false);
   assert.equal(review.bestCrossDex?.netUsdt, scan.crossDex.best.netUsdt);
+  assert.equal(review.bestCrossDex?.pair, 'WHSK/USDT');
+  assert.deepEqual(review.assetsWithoutRadarPrice, []);
+  const unpriced = radarReviewSummary({ ...result, scan: { ...scan, prices: { ...scan.prices, WHSK: null },
+    errors: [{ source: 'prices', message: 'no valid price for WHSK' }, { source: 'rpc', message: 'x' }] } }, now());
+  assert.deepEqual([unpriced.assetsWithoutRadarPrice, unpriced.errorCount, unpriced.errors],
+    [['WHSK'], 1, [{ source: 'rpc', code: 'source_error' }]]);
   assert.equal(review.newPoolCount24h, 1);
   assert.equal(radarReviewSummary(result, now() + 86_400_000).newPoolCount24h, 0);
   records.WHSK.timestamp = new Date(now() - 30_001).toISOString();

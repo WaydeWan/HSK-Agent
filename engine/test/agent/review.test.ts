@@ -72,6 +72,19 @@ test('proposals convert to engine units and drop no-ops, out-of-range values and
     { en: 'off', zh: 'off', ko: 'off' });
 });
 
+test('field names that slip into a review are shown as words in every language', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'nunchi-review-'));
+  const { deps } = fakeDeps();
+  const leaked = { en: 'It shows profitIfSoldNowUsdt at -0.27 USDT; poolVsExchange is fine on HSKSwap and KuCoin.',
+    zh: '现在卖出（profitIfSoldNowUsdt）为 -0.27 USDT，WETH 不变。', ko: 'bestBuyEdgeBps는 46 bps입니다.' };
+  const { completer } = fakeCompleter([{ riskLevel: 'watch', headline: leaked, observations: [], proposals: [] }]);
+  const reviewer = createReviewer({ dir, now: () => 1_000, createCompleter: () => completer });
+  reviewer.attach(deps);
+  assert.deepEqual((await reviewer.run('manual'))!.headline, {
+    en: 'It shows profit if sold now at -0.27 USDT; pool vs exchange is fine on HSKSwap and KuCoin.',
+    zh: '现在卖出（profit if sold now）为 -0.27 USDT，WETH 不变。', ko: 'best buy edge는 46 bps입니다.' });
+});
+
 test('the autopilot may switch assets off and tune within bounds, but never switch them on', () => {
   assert.equal(withinAutopilot({ enabled: false }), true);
   assert.equal(withinAutopilot({ enabled: true }), false);
