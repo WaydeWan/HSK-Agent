@@ -188,14 +188,20 @@ HSK 블록 30,679,016과 30,687,702에 만든 로컬 포크에서 `AgentExecutor
 
 ### 메인넷 실거래
 
-`AgentExecutor`는 2026-11-30 08:30 UTC에 HSK Chain 메인넷 블록 30,840,141에 배포되었습니다: [`0x5c9722c81dAc52FeF0181cACDA0adbc3F7177F64`](https://hsk.blockscout.com/address/0x5c9722c81dAc52FeF0181cACDA0adbc3F7177F64) · [배포 트랜잭션](https://hsk.blockscout.com/tx/0x340f1337c35f993da8fbbf4e3daf67ffbf34631dc2dd4633358d6f11e7009450). 소스 코드는 Blockscout에서 검증되었습니다. 읽기 전용 점검 `node scripts/check-executor.ts`로 소유자, 운영자, 세 풀의 설정과 일일 한도를 확인했습니다. 실제 체결은 발생하는 대로 여기에 기록합니다.
+`AgentExecutor`는 2026-11-30 08:30 UTC에 HSK Chain 메인넷 블록 30,840,141에 배포되었습니다: [`0x5c9722c81dAc52FeF0181cACDA0adbc3F7177F64`](https://hsk.blockscout.com/address/0x5c9722c81dAc52FeF0181cACDA0adbc3F7177F64) · [배포 트랜잭션](https://hsk.blockscout.com/tx/0x340f1337c35f993da8fbbf4e3daf67ffbf34631dc2dd4633358d6f11e7009450). 소스 코드는 Blockscout에서 검증되었습니다. 읽기 전용 점검 `node scripts/check-executor.ts`로 소유자, 운영자, 세 풀의 설정과 일일 한도를 확인했습니다.
+
+| 시각(UTC) | 체결 | 체결가와 거래소 가격 | 엣지 | 가스 | 트랜잭션 |
+|---|---|---|---|---|---|
+| 2026-11-30 09:15:05 | 20 USDT로 250.325 WHSK 매수 | 0.079896, 거래소 0.080050 | **+19.2 bps** | 0.1195 HSK(약 $0.01) | [`0x9bce0c32…8616d4`](https://hsk.blockscout.com/tx/0x9bce0c3201c94c245dd9a27fb6f8c3d7a2a680035c34f75643a0194bdb8616d4) |
+
+첫 실제 주문입니다. 사용자가 09:14:59에 초안을 확인했고, 엔진은 `eth_call` 시뮬레이션을 거쳐 6초 뒤 블록 30,841,485에서 체결했습니다. `Executed` 이벤트의 주문 해시, 수량, 결정 해시는 스코어보드와 일치합니다. 엔진의 기준가는 여러 거래소의 중앙값이고 증거 페이지는 HSK에 Gate만 사용하므로 표시되는 엣지가 조금 다릅니다(+24.3 bps). 20 USDT 체결 한 건은 전체 경로가 메인넷에서 작동한다는 것만 보여 줄 뿐 수익성을 말해 주지 않습니다. 성과의 근거는 위의 과거 재현입니다.
 
 [공개 증거 페이지](https://waydewan.github.io/HSK-Agent/)(소스는 [`site/`](site/))에서는 아무것도 설치하지 않고 두 가지를 직접 확인할 수 있습니다. 이 페이지는 독자의 브라우저에서 HSK Chain과 거래소 공개 데이터로 각 풀과 거래소의 괴리를 다시 계산합니다. 컨트랙트 이벤트에서 모든 체결을 읽어 나열하기도 합니다.
 
 ### 테스트
 
 - 컨트랙트 테스트는 단위·퍼즈 테스트 34개와 HSKSwap 풀 및 QuoterV2를 대상으로 한 메인넷 포크 테스트 8개로 구성됩니다.
-- 엔진의 오프라인 테스트 340개는 주문 판단, 채팅과 리뷰, 자동 적용 범위, 리밸런싱, 레이더, MCP, 공개 증거 페이지를 다룹니다.
+- 엔진의 오프라인 테스트 345개는 주문 판단, 채팅과 리뷰, 자동 적용 범위, 리밸런싱, 레이더, MCP, 공개 증거 페이지를 다룹니다.
 
 ## 아키텍처와 안전 설계
 

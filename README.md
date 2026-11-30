@@ -188,14 +188,20 @@ On the second fork the owner paused trading from the dashboard, observed `CONTRA
 
 ### Mainnet live
 
-`AgentExecutor` was deployed to HSK Chain mainnet on 2026-11-30 at 08:30 UTC, in block 30,840,141: [`0x5c9722c81dAc52FeF0181cACDA0adbc3F7177F64`](https://hsk.blockscout.com/address/0x5c9722c81dAc52FeF0181cACDA0adbc3F7177F64) · [deployment transaction](https://hsk.blockscout.com/tx/0x340f1337c35f993da8fbbf4e3daf67ffbf34631dc2dd4633358d6f11e7009450). Its source is verified on Blockscout. The read-only check `node scripts/check-executor.ts` confirmed the owner, the operator, the three pool policies and the daily limits. Real fills are listed here as they happen.
+`AgentExecutor` was deployed to HSK Chain mainnet on 2026-11-30 at 08:30 UTC, in block 30,840,141: [`0x5c9722c81dAc52FeF0181cACDA0adbc3F7177F64`](https://hsk.blockscout.com/address/0x5c9722c81dAc52FeF0181cACDA0adbc3F7177F64) · [deployment transaction](https://hsk.blockscout.com/tx/0x340f1337c35f993da8fbbf4e3daf67ffbf34631dc2dd4633358d6f11e7009450). Its source is verified on Blockscout. The read-only check `node scripts/check-executor.ts` confirmed the owner, the operator, the three pool policies and the daily limits.
+
+| Time (UTC) | Fill | Price vs exchange | Edge | Gas | Transaction |
+|---|---|---|---|---|---|
+| 2026-11-30 09:15:05 | Bought 250.325 WHSK for 20 USDT | 0.079896 vs 0.080050 | **+19.2 bps** | 0.1195 HSK (about $0.01) | [`0x9bce0c32…8616d4`](https://hsk.blockscout.com/tx/0x9bce0c3201c94c245dd9a27fb6f8c3d7a2a680035c34f75643a0194bdb8616d4) |
+
+This was the first real order. Its owner confirmed the draft at 09:14:59 and the engine filled it six seconds later, in block 30,841,485, after an `eth_call` simulation. The `Executed` event carries the same order hash, amounts and decision hash as the scoreboard. The engine’s reference is the median of several exchanges, so the evidence page, which uses Gate alone for HSK, shows a slightly different edge (+24.3 bps). One 20 USDT fill proves that the path works on mainnet. It says nothing about profitability, and the replays above are the performance evidence.
 
 The [live evidence page](https://waydewan.github.io/HSK-Agent/) (source in [`site/`](site/)) lets anyone check both without installing anything. In the reader's browser it recomputes each pool's gap to the exchange from HSK Chain and public exchange data. It also lists every fill from the contract's events.
 
 ### Tests
 
 - The contract suite includes 34 unit and fuzz tests plus 8 mainnet-fork tests against HSKSwap pools and QuoterV2.
-- The engine suite includes 340 offline tests covering decisions, chat and review, autopilot bounds, rebalancing, radar, MCP and the evidence page.
+- The engine suite includes 345 offline tests covering decisions, chat and review, autopilot bounds, rebalancing, radar, MCP and the evidence page.
 
 ## Architecture and safety
 

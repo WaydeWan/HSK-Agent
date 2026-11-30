@@ -188,14 +188,20 @@ node src/replay/resting.ts --data-dir ../research/data/extended --offset-bps "30
 
 ### 主网实盘
 
-`AgentExecutor` 已于 2026-11-30 08:30 UTC 部署到 HSK Chain 主网，区块 30,840,141：[`0x5c9722c81dAc52FeF0181cACDA0adbc3F7177F64`](https://hsk.blockscout.com/address/0x5c9722c81dAc52FeF0181cACDA0adbc3F7177F64) · [部署交易](https://hsk.blockscout.com/tx/0x340f1337c35f993da8fbbf4e3daf67ffbf34631dc2dd4633358d6f11e7009450)。源码已在 Blockscout 验证。只读检查 `node scripts/check-executor.ts` 确认了所有者、操作者、三个池子的设置和每日限额。真实成交发生后会列在这里。
+`AgentExecutor` 已于 2026-11-30 08:30 UTC 部署到 HSK Chain 主网，区块 30,840,141：[`0x5c9722c81dAc52FeF0181cACDA0adbc3F7177F64`](https://hsk.blockscout.com/address/0x5c9722c81dAc52FeF0181cACDA0adbc3F7177F64) · [部署交易](https://hsk.blockscout.com/tx/0x340f1337c35f993da8fbbf4e3daf67ffbf34631dc2dd4633358d6f11e7009450)。源码已在 Blockscout 验证。只读检查 `node scripts/check-executor.ts` 确认了所有者、操作者、三个池子的设置和每日限额。
+
+| 时间（UTC） | 成交 | 成交价与交易所价 | 成交边际 | Gas | 交易 |
+|---|---|---|---|---|---|
+| 2026-11-30 09:15:05 | 用 20 USDT 买入 250.325 WHSK | 0.079896，交易所 0.080050 | **+19.2 bps** | 0.1195 HSK（约 0.01 美元） | [`0x9bce0c32…8616d4`](https://hsk.blockscout.com/tx/0x9bce0c3201c94c245dd9a27fb6f8c3d7a2a680035c34f75643a0194bdb8616d4) |
+
+这是第一笔真实订单。用户在 09:14:59 确认草稿，引擎先用 `eth_call` 模拟，六秒后在区块 30,841,485 成交。`Executed` 事件里的订单哈希、数量和决策哈希与记分牌一致。引擎的参考价是多家交易所的中位数，证据页对 HSK 只用 Gate，所以显示的边际略有不同（+24.3 bps）。一笔 20 USDT 的成交只能证明整条路径在主网上跑通，说明不了是否盈利，效果的证据是上面的回放。
 
 [公开证据页](https://waydewan.github.io/HSK-Agent/)（源码在 [`site/`](site/)）让任何人不用安装就能核对这两项。它在读者的浏览器里用 HSK Chain 和交易所公开数据重新计算各池与交易所的价差。它还会从合约事件里列出每一笔成交。
 
 ### 测试
 
 - 合约包含 34 项单元及模糊测试，另有 8 项针对 HSKSwap 池子与 QuoterV2 的主网分叉测试。
-- 引擎包含 340 项离线测试，覆盖决策、对话与复盘、自动调整范围、智能调仓、机会雷达、MCP 和公开证据页。
+- 引擎包含 345 项离线测试，覆盖决策、对话与复盘、自动调整范围、智能调仓、机会雷达、MCP 和公开证据页。
 
 ## 架构与安全
 

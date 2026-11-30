@@ -15,7 +15,7 @@
   - **+ Video**：按 [DEMO_SCRIPT.md](DEMO_SCRIPT.md) 录好后填 YouTube 链接。
   - **+ Other**：演示文稿的分享链接或 PDF。
   - **网址栏**：填公开证据页 `https://waydewan.github.io/HSK-Agent/`。合约页面在详情里（合约已于 2026-11-30 部署并验证）。
-  - 首批真实成交出现后，在详情的 Mainnet live 一行补上交易链接。
+  - 首笔真实成交（2026-11-30 09:15 UTC）已写进详情的 Mainnet live 一行；之后的成交证据页会自动列出。
   - **公开证据页**：已发布在 `https://waydewan.github.io/HSK-Agent/`，`site/` 有改动并推送到 main 后会自动重新发布。
 
 ## 右栏：Build 详情（整段复制到编辑器，替换原来的内容）
@@ -119,8 +119,8 @@ node src/autogap/replay.ts --asset all --data-dir ../research/data/extended --us
 - **Mainnet live read-only (radar, 2026-11-27).** Of 18 HSKSwap V3 pools, only three had substantial depth (WHSK ~$835k, WBTC ~$91k, WETH ~$85k). The smaller WHSK venues held only ~$70–$490 each. Across the sizes tested from 1–20 USDT, no cross-DEX round trip covered fees and estimated gas. This is why Nunchi trades the main pools against the exchange lag.
 - **Mainnet live read-only (shadow), 2026-11-26 to 11-30.** Auto-gap has closed four simulated round trips of 80–90 USDT: −0.64, −0.57 and +1.35 USDT on WBTC and −1.77 USDT on WETH. The 20 fills captured +5.27 USDT of edge, price moves while the positions were open cost 6.90 USDT, and realized P&L was −1.62 USDT before gas. One WBTC position was held for about 55 hours because the computer was off. Simulated fills do not move the real pool, which we estimate flatters these results by about 0.7 USDT.
 - **Mainnet fork.** A local deployment funded with 100 USDT bought WETH with 20 USDT. The receipt, gas, event and decision hash matched the scoreboard. The owner panel exercised pause, resume, deposit and withdrawal on the fork.
-- **Mainnet live.** `AgentExecutor` is deployed on HSK Chain mainnet with verified source: [`0x5c9722c81dAc52FeF0181cACDA0adbc3F7177F64`](https://hsk.blockscout.com/address/0x5c9722c81dAc52FeF0181cACDA0adbc3F7177F64) ([deployment transaction](https://hsk.blockscout.com/tx/0x340f1337c35f993da8fbbf4e3daf67ffbf34631dc2dd4633358d6f11e7009450), block 30,840,141, 2026-11-30). The [live evidence page](https://waydewan.github.io/HSK-Agent/) reads the pool gaps and every fill from the chain in your own browser.
-- **Tests.** 34 unit and fuzz contract tests, 8 mainnet-fork contract tests and 340 offline engine tests.
+- **Mainnet live.** `AgentExecutor` is deployed on HSK Chain mainnet with verified source at [0x5c9722c81dAc52FeF0181cACDA0adbc3F7177F64](https://hsk.blockscout.com/address/0x5c9722c81dAc52FeF0181cACDA0adbc3F7177F64) (block 30,840,141, 2026-11-30). First real fill, 2026-11-30 09:15:05 UTC: 20 USDT bought 250.325 WHSK at 0.079896 against an exchange price of 0.080050, an edge of +19.2 bps, six seconds after the owner confirmed the draft ([transaction](https://hsk.blockscout.com/tx/0x9bce0c3201c94c245dd9a27fb6f8c3d7a2a680035c34f75643a0194bdb8616d4)). The [live evidence page](https://waydewan.github.io/HSK-Agent/) reads the pool gaps and every fill from the chain in your own browser. One small fill shows that the path works; the replays are the performance evidence.
+- **Tests.** 34 unit and fuzz contract tests, 8 mainnet-fork contract tests and 345 offline engine tests.
 - **Tested and dropped.** We replayed resting the unfilled part of an order in the pool as a range order. It left 100 USDT orders worse off than plain waiting, and helped 500 USDT orders by a few basis points only under an optimistic fill model, so the executor stays swap-only. The replay is in `research/FINDINGS.md`, section 14.
 
 ## Safety
