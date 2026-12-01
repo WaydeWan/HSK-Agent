@@ -84,7 +84,7 @@ export const ENGLISH_DESCRIPTIONS: ReadonlyMap<string, string> = new Map(Object.
   get_scoreboard: "Get the fill scoreboard: each fill's edge versus the exchange reference price, in bps and USDT, and "
     + 'whether it was simulated (shadow) or live, with totals for each.',
   get_positions: 'Get what Nunchi holds and what it has made. Live mode includes the executor contract balances. For each '
-    + 'asset it gives the amount, average cost, value at the exchange reference, and unrealized and realized P&L in USDT, '
+    + 'asset it gives the amount, average cost, value at the exchange reference, and unrealized, realized and total P&L in USDT, '
     + 'counting fills from user orders and from auto-gap. Totals and the gas paid are separate; P&L is before gas. Shadow '
     + 'fills are simulated.',
   get_autogap: 'Get the auto-gap strategy for each asset. The strategy buys from the HSKSwap pool when the pool price '

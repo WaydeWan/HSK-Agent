@@ -78,6 +78,7 @@ export function positionsOverview({ mode, evidence, fills, balances, reference }
       valueUsdt: value,
       unrealizedPnlUsdt: value === null ? null : value - cost,
       realizedPnlUsdt: realized,
+      totalPnlUsdt: value === null ? null : realized + value - cost,
       buys, sells,
       ...(unmatchedRaw > 0n && { soldWithoutRecordedBuy: units(unmatchedRaw, decimals(asset)) }),
     }];

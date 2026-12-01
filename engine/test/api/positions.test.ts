@@ -33,7 +33,7 @@ test('a funded live contract without fills reports its balance and no position',
   assert.deepEqual(view.contractBalances, { USDT: 50, WHSK: 0, WETH: 0, WBTC: 0, totalValueUsdt: 50 });
   assert.equal(view.fillCount, 0);
   assert.deepEqual(view.assets.WETH, { amount: 0, averageCost: null, referencePrice: 2_000, costUsdt: 0, valueUsdt: 0,
-    unrealizedPnlUsdt: 0, realizedPnlUsdt: 0, buys: 0, sells: 0 });
+    unrealizedPnlUsdt: 0, realizedPnlUsdt: 0, totalPnlUsdt: 0, buys: 0, sells: 0 });
   assert.deepEqual(view.totals, { costUsdt: 0, valueUsdt: 0, realizedPnlUsdt: 0, unrealizedPnlUsdt: 0, totalPnlUsdt: 0,
     gasHsk: 0, gasUsdt: 0 });
 });
@@ -53,6 +53,7 @@ test('user and auto-gap fills share one average cost, in time order, with gas ke
   near(weth.costUsdt, 20);
   near(weth.realizedPnlUsdt, 1);
   near(weth.unrealizedPnlUsdt, 0);
+  near(weth.totalPnlUsdt, 1);
   assert.equal(weth.buys, 2);
   assert.equal(weth.sells, 1);
   assert.equal('soldWithoutRecordedBuy' in weth, false);
