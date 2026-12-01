@@ -1,6 +1,6 @@
 # Nunchi 演示视频脚本（约 3 分 30 秒）
 
-四段：**PPT 第 1–5 页 → 公开证据页 → 仪表盘 AI 演示 → PPT 第 12、13、14、19 页**。画面和旁白用英文，旁白 486 词。比赛规则页写“请提供演示视频和 Git 链接”，Q&A 第 31 条说交 Git 仓库、演示视频和项目基本信息就够，没有限制时长。
+四段：**PPT 第 1–5 页 → 公开证据页 → 仪表盘 AI 演示 → PPT 第 12、13、14、20 页**。画面和旁白用英文，旁白 486 词。比赛规则页写“请提供演示视频和 Git 链接”，Q&A 第 31 条说交 Git 仓库、演示视频和项目基本信息就够，没有限制时长。
 
 仪表盘用影子引擎（真实行情，模拟成交），旁白里会说明。助记词、私钥、`.env` 和 API 密钥不入画。
 
@@ -41,7 +41,7 @@
 | 12 | The AI cannot confirm an order, sign, or send. The engine's key can trade three pools only, inside per-trade and daily caps, and it can never withdraw. | AI 不能确认、签名或发送。引擎的密钥只能在限额内交易三个池子，永远不能提款。 |
 | 13 | Those limits live in a verified contract on HSK Chain. The owner can pause it from a separate wallet at any time, and only the owner can resume it or take the money out. | 这些限额写在 HSK Chain 上已验证的合约里。所有者随时能用另一个钱包暂停，只有所有者能恢复和取钱。 |
 | 14 | The results we claim come from replays, and we label them that way. Month by month, thirty-eight of forty results beat an immediate swap. | 我们说的效果来自历史回放，都标明了。按月看，40 个结果里有 38 个比立即兑换好。 |
-| 19 | The code, the data, and the tests are all open, so anyone can run them again. Nunchi. Better fills, at the right moment. | 代码、数据和测试全部公开，谁都能重跑。Nunchi：在对的时机，成交得更好。 |
+| 20 | The code, the data, and the tests are all open, so anyone can run them again. Nunchi. Better fills, at the right moment. | 代码、数据和测试全部公开，谁都能重跑。Nunchi：在对的时机，成交得更好。 |
 
 ## 上传
 

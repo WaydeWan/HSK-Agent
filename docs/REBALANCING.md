@@ -64,13 +64,12 @@ The average-price guard uses the pool itself because APRO's feeds on HSK Chain r
 - **Two valuations must agree.** The agent values the vault at the exchange reference and the vault values itself at its pool average. A trade is planned only when both put the asset on the same side of its target, and it is sized so that neither view passes the target.
 - **The contract enforces the agent's price.** The minimum output sent with each trade is exactly the worst fill the required edge allows, and the vault checks it pro rata.
 - **Simulation first.** Every trade is simulated with `eth_call`. A refusal by the vault's rules is logged, costs no gas and does not count as a failure. Three failed sends stop the operator.
-- **Dry run by default.** Nothing is signed without `--live`, and on chain 177 without `--confirm-mainnet`. The key is read from `REBALANCE_BOT_PRIVATE_KEY` in the environment or the repository `.env`.
+- **Dry run by default.** It plans and simulates, and signs nothing unless the operator switches signing on explicitly, with a second confirmation on chain 177. The key is read from `REBALANCE_BOT_PRIVATE_KEY` in the environment or the repository `.env`.
 - **Every trade explains itself.** The decision record, a JSON text with the weights, prices, required and expected edge, clip and a one-sentence reason, is written to the log, and its keccak-256 hash goes on chain in the `Rebalanced` event. `--verify` recomputes the hashes from the log and compares them with the chain.
 
 ```powershell
 cd engine
 node src/rebalance/vault.ts --vault 0x... --once                 # plan and simulate, send nothing
-node src/rebalance/vault.ts --vault 0x... --live --confirm-mainnet
 node src/rebalance/vault.ts --vault 0x... --verify               # check logged reasons against on-chain hashes
 ```
 
@@ -83,7 +82,7 @@ A plan line reads like this:
 
 ## Mainnet fork rehearsal
 
-[`engine/scripts/vault-fork-rehearsal.ts`](../engine/scripts/vault-fork-rehearsal.ts) starts a local Anvil fork of HSK mainnet, deploys the vault with the script defaults, funds it with 2,000 USDT and runs the operator in live mode with a key generated for the run. The pools are the real WHSK and WETH pools at the fork block. No other trader exists on a fork, so the script sets the exchange reference relative to the pool price and advances the clock between ticks. Evidence type: anvil fork. On 2026-12-01 at block 30,873,902:
+[`engine/scripts/vault-fork-rehearsal.ts`](../engine/scripts/vault-fork-rehearsal.ts) starts a local Anvil fork of HSK mainnet, deploys the vault with the script defaults, funds it with 2,000 USDT and runs the operator with signing on and a key generated for the run. The pools are the real WHSK and WETH pools at the fork block. No other trader exists on a fork, so the script sets the exchange reference relative to the pool price and advances the clock between ticks. Evidence type: anvil fork. On 2026-12-01 at block 30,873,902:
 
 1. **Far from target.** Starting from 100% USDT, the operator bought both assets in 100 USDT clips at −32 bps (WHSK) and −54 bps (WETH) against the reference, which is the pool fee plus impact.
 2. **The vault stopped a burst.** With clips seconds apart, the third WETH clip would have filled more than 1.5% below the pool's 30-minute average. The vault refused it in simulation (`SlippageVsTwap`), nothing was sent, and the operator went on. With ticks 30 minutes apart the remaining clips filled, and both assets reached 19.9–20.1%.
