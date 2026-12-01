@@ -15,6 +15,7 @@ interface Vm {
     function clearMockedCalls() external;
     function warp(uint256 timestamp) external;
     function expectRevert(bytes4 selector) external;
+    function expectPartialRevert(bytes4 selector) external;
     function expectEmit(bool topic1, bool topic2, bool topic3, bool data, address emitter) external;
     function envOr(string calldata name, string calldata defaultValue) external returns (string memory);
     function createSelectFork(string calldata rpcUrl, uint256 blockNumber) external returns (uint256);
