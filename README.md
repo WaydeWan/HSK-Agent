@@ -25,6 +25,7 @@ Nunchi is one AI trading agent on HSK Chain with two layers.
 | Trailing stop | The stop follows the highest exchange reference observed since you confirmed the order. A drop by the chosen distance triggers an urgent sale into the pool. |
 | Smart DCA | Each scheduled instalment opens a smart buy order with its own execution window. The default is one buy per day with 20 hours to find a qualifying quote. |
 | Smart rebalancing | Give the agent target portfolio weights. It values the holdings at exchange prices and drafts smart orders, listing sells first. It uses the holdings you supply, or the contract’s balances once it is funded. Each confirmed leg waits for its own qualifying pool quote. |
+| Rebalancing vault | Fund a `RebalanceVault` and set target weights. An unattended operator then trades each asset toward its target in clips of up to 100 USDT. The further an asset has drifted, the less the operator insists on a good price, so near the target it trades only when the lagging pool pays. The contract rejects any trade that does not move toward the target. Run on a mainnet fork, not yet deployed on mainnet. [Design and evidence](docs/REBALANCING.md) |
 | Auto-gap mode | With a separate small budget, the agent buys at a discount and sells its own inventory at a premium, with stop-loss and timed exit rules. It yields to active user orders in the same asset. Each card shows the condition it is waiting for and, for an open position, estimated P&L if sold back to the pool now. |
 | Risk controls and on-chain execution | The engine checks reference freshness and agreement, pool price jumps, the daily loss limit, consecutive send failures and the kill switch. Each on-chain swap passes an `eth_call` simulation before the operator sends it to `AgentExecutor`. |
 | Verifiable scoreboard | Each fill shows its edge against the exchange reference, the available APRO price and its age, and the evidence label. On-chain fills link to the explorer. |
@@ -46,8 +47,8 @@ Nunchi is one AI trading agent on HSK Chain with two layers.
 |---|---|
 | Monitor markets and analyze on-chain data | QuoterV2 pool quotes every 10 seconds, six exchange feeds across the assets, APRO comparisons and a depth-ranked pool directory. |
 | Identify signals and spread opportunities in real time | The radar ranks executable main-pool edges and reports watch-only cross-DEX routes after fees and estimated gas. |
-| Execute orders autonomously | Smart orders, conditional orders, DCA and confirmed rebalance legs wait for qualifying quotes. Enabled auto-gap trades its own inventory. |
-| Strict risk controls and stop-loss rules | Exchange-triggered and trailing stops, reference and loss checks, kill switch, simulation before send and on-chain caps, minimum output and TWAP guard. |
+| Execute orders autonomously | Smart orders, conditional orders, DCA and confirmed rebalance legs wait for qualifying quotes. Enabled auto-gap trades its own inventory. The vault operator keeps a funded vault on target with no per-trade confirmation. |
+| Strict risk controls and stop-loss rules | Exchange-triggered and trailing stops, reference and loss checks, kill switch, simulation before send and on-chain caps, minimum output and TWAP guard. `RebalanceVault` also restricts the direction of every trade. |
 | Conversational interface for real-time positions and P&L | Trilingual chat reads positions, P&L, wait reasons, historical wait estimates and the fill scoreboard. |
 | Adjust position size, trade frequency, risk appetite and target assets | Chat proposes clip sizes and caps, cooldowns, entry/exit thresholds and asset switches. The review can suggest changes, backed by replay when available, and optional autopilot can apply them within bounds. |
 
@@ -155,6 +156,22 @@ node src/replay/run.ts --asset all --side both --data-dir ../research/data/exten
 node src/autogap/replay.ts --asset all --data-dir ../research/data/extended --usable-only
 ```
 
+### Rebalancing replay (2026-08-31 → 2026-11-27, 10-minute samples)
+
+A weight leaves its band because the exchange moved, and at that moment the pool usually still quotes the old price. We replayed three ways of executing the same 2% band for a portfolio of 60% USDT, 20% WHSK and 20% WETH. Cost is what the fills paid relative to the exchange price at each fill, in basis points of the portfolio, and a negative cost is a gain. Tracking is the root-mean-square distance of the asset weights from their targets.
+
+| Portfolio size | Swap at once | Smart-order legs | Drift-aware agent |
+| ---: | ---: | ---: | ---: |
+| 2,000 USDT | 43.6 bps / 0.89 pp | −7.8 bps / 0.97 pp | −4.3 bps / 0.49 pp |
+| 10,000 USDT | 41.0 / 0.93 | −6.3 / 1.07 | −9.8 / 0.50 |
+| 50,000 USDT | 28.2 / 0.95 | −12.4 / 1.05 | −11.8 / 0.57 |
+
+The agent requires +50 bps against the exchange price at the target, −30 bps at the band and −100 bps from twice the band outward. It matched the smart-order legs on price with about half their tracking error, and none of its trades expire. With the vault's 0.5-point minimum drift the gains were 4–9 bps. We also built and tested a volatility-adaptive band. It landed on the same cost and tracking line as fixed bands, so the fixed 2% band stays the default. Fills leave later pool prices unchanged, which flatters the larger portfolios, and gas is excluded. Run the command from `engine/`. [Method, all portfolios and limits](docs/REBALANCING.md)
+
+```powershell
+node src/rebalance/run.ts --data-dir ../research/data/extended --targets USDT=60,WHSK=20,WETH=20
+```
+
 ### Tested and not adopted: resting orders
 
 We also replayed a variant that rests the unfilled part of an order in the pool as a range order one tick spacing wide, so that the trade which closes the gap fills it. Over the same six to seven months it was not a reliable improvement. With 100 USDT orders the user ended up with less than under plain waiting on every asset and side, in both fill models we tried. With 500 USDT orders it came out a few basis points ahead only under the optimistic fill model. Resting orders filled rarely, the exchange was against them by the next sample, and each re-quote cost gas. The executor therefore stays swap-only. Section 14 of [research/FINDINGS.md](research/FINDINGS.md) has the tables.
@@ -187,14 +204,16 @@ On local forks at HSK blocks 30,679,016 and 30,687,702, the rehearsal deployed `
 
 On the second fork the owner paused trading from the dashboard, observed `CONTRACT_PAUSED`, resumed, deposited 10 USDT and withdrew 5 USDT back to the owner.
 
+On a fork at block 30,873,902 (2026-12-01) a second rehearsal deployed `RebalanceVault`, funded it with 2,000 USDT and ran the unattended operator with a key generated for the run. Ten fills took WHSK and WETH from 0% to their 20% targets. The vault refused one clip that would have filled more than 1.5% below its 30-minute average price. The contract also rejected a sale away from the target, a withdrawal by the bot and a trade by a stranger. The hash of each logged decision record matched the `reasonHash` in its `Rebalanced` event. A fork has no other traders, so the script sets the exchange reference relative to the pool price. [Vault rehearsal](engine/scripts/vault-fork-rehearsal.ts)
+
 ### Public evidence page
 
 The [evidence page](https://waydewan.github.io/HSK-Agent/) (source in [`site/`](site/)) lets anyone check the lag without installing anything. In the reader's browser it recomputes each pool's gap to the exchange, right now and over the last seven days, from HSK Chain and public exchange data.
 
 ### Tests
 
-- The contract suite includes 34 unit and fuzz tests plus 8 mainnet-fork tests against HSKSwap pools and QuoterV2.
-- The engine suite includes 354 offline tests covering decisions, chat and review, autopilot bounds, rebalancing, radar, MCP and the evidence page.
+- The contract suite includes 52 unit and fuzz tests plus 12 mainnet-fork tests against HSKSwap pools and QuoterV2.
+- The engine suite includes 372 offline tests covering decisions, chat and review, autopilot bounds, rebalancing and the vault operator, radar, MCP and the evidence page.
 
 ## Architecture and safety
 
@@ -203,6 +222,7 @@ The [evidence page](https://waydewan.github.io/HSK-Agent/) (source in [`site/`](
 The Node 24 / TypeScript engine selects clips and the operator signs the swaps. The AI has no tool to confirm an order, sign or send. The engine validates changes from chat or autopilot with the same checks as the dashboard. [Architecture and order flow](docs/ARCHITECTURE.md)
 
 - **Contract limits.** The non-upgradeable `AgentExecutor` accepts only whitelisted pools, caps each trade and daily activity, checks the minimum output and enforces a time-weighted average price (TWAP) guard. It supports pausing and restricts withdrawals to the owner.
+- **Rebalancing vault.** The non-upgradeable `RebalanceVault` lets its bot key trade an asset only toward the owner's target weight, inside a guard against the pool's 30-minute average price and per-trade and daily caps. That key cannot withdraw, change targets or resume after a pause. Each trade carries the hash of the operator's decision record. [Design and evidence](docs/REBALANCING.md)
 - **Owner controls.** The owner reviews and signs pause/resume, limit changes, deposits and withdrawals in MetaMask. The operator key can trade within those limits and pause trading. It cannot withdraw funds.
 - **Oracle access.** APRO rejects contract reads from addresses outside its allowlist (`No access`). The contract’s oracle guard is off by default. The engine records APRO prices off-chain alongside the exchange comparison when readings are available.
 
@@ -214,7 +234,7 @@ The Node 24 / TypeScript engine selects clips and the operator signs the swaps. 
 
 Deployed on 2026-11-30 at 08:30 UTC, block 30,840,141 ([transaction](https://hsk.blockscout.com/tx/0x340f1337c35f993da8fbbf4e3daf67ffbf34631dc2dd4633358d6f11e7009450)). The read-only check `node scripts/check-executor.ts` confirmed the owner, the operator, the three pool policies and the daily limits.
 
-HSK testnet has no HSKSwap pools. Trading rehearsals use a local mainnet fork.
+HSK testnet has no HSKSwap pools. Trading rehearsals use a local mainnet fork. `RebalanceVault` has a deployment script and has run on a mainnet fork. It is not deployed on mainnet.
 
 ## Run it (Windows PowerShell)
 
@@ -254,6 +274,7 @@ For on-chain setup, operator key generation and deployment, see the [engine runb
 - Other traders can close the gap first. Waiting can lead to a partial fill, expiry or a worse outcome. WETH and WBTC pool depth was around $40k per side in the study, so the $50–100 clip sizes matter.
 - The configured TWAP guard can delay even an urgent stop when the pool moves more than 300 ticks (about 3%) from its 10-minute average. If simulation catches the rejection, the engine spends no gas on that swap.
 - AI suggestions can misread market conditions. Backtests reflect the selected history. Human review, engine checks, autopilot bounds and contract caps each limit different parts of the process.
+- The rebalancing replay covers one 88-day period, leaves later pool prices unchanged after a fill and excludes gas. `RebalanceVault` values holdings at the pool's own 30-minute average. A trader who holds a thin pool away from the market for the whole window can move that average, and the daily cap bounds the amount exposed.
 
 ## Roadmap
 

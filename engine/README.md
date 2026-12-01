@@ -245,3 +245,30 @@ node src/runner/run.ts --mode live --rpc $mainRpc --executor $mainExecutor --max
 连续三次失败会锁住本次 live 进程。广播结果不确定、60 秒内未确认或成交记账中断时，先停交易，在当前状态目录的 `orders.json` 检查 `risk.pendingLiveExecution`，按保存的哈希和 nonce 查询回执及 operator 的 pending/latest nonce。与 `fills.jsonl`、订单状态和合约余额对账并保留证据，再决定是否恢复。未处理的待确认记录会阻止启动。提前触发的安全暂停会保留原因，对账后还需解除暂停。进程额度随启动重置；重启前需重新核对剩余可用额度。
 
 live 风控用合约实际代币余额和交易所参考价计算账户价值。日内入金或提款会影响日亏损指标。成交的时间戳取自收到回执时，报价、预言机和参考价保留决策时的读数。
+
+### 调仓金库（RebalanceVault）
+
+金库的规则、接口和部署命令见 [contracts/README.md](../contracts/README.md#rebalancevault)，回放结果和设计说明见 [docs/REBALANCING.md](../docs/REBALANCING.md)。运行程序读取 `REBALANCE_VAULT_ADDRESS`（或 `--vault`）和 `REBALANCE_BOT_PRIVATE_KEY`。机器人密钥只放 Gas，不要和 `OPERATOR_PRIVATE_KEY` 共用。
+
+```powershell
+Set-Location -LiteralPath 'E:\HSK\engine'
+node src/rebalance/run.ts --data-dir ../research/data/extended --targets USDT=60,WHSK=20,WETH=20   # 调仓回放
+node src/rebalance/vault.ts --vault 0x... --once                    # 只读：列出计划并模拟，不发送
+node src/rebalance/vault.ts --vault 0x... --live --confirm-mainnet  # 每 60 秒一轮，签名发送
+node src/rebalance/vault.ts --vault 0x... --verify                  # 用日志核对链上的理由哈希
+```
+
+1. 默认是模拟：每轮打印各资产的偏离、要求的边际和池子给出的边际，对计划中的交易做 `eth_call`，不签名。
+2. `--live` 才读取机器人密钥。启动时核对签名地址就是金库的 `bot`、与 `owner` 不同、没有待确认交易。主网（177）还需要 `--confirm-mainnet`。
+3. 金库自身规则拒绝的交易记为 `refused`，不花 Gas，也不计入失败。连续三次发送失败后程序停止。所有者更换 `bot` 后，旧密钥的程序会立即停止。
+4. 日志写在 `engine/data/rebalance/`，每行一条 JSON。成交记录里的 `reason` 是完整的决策文本，它的 keccak-256 就是链上 `Rebalanced` 事件里的 `reasonHash`。
+5. `--reference WHSK=0.08,WETH=1700` 用固定参考价代替交易所行情，只用于分叉演练。在真实链上不能和 `--live` 同时使用。
+
+分叉演练需要先在 `contracts/` 运行 `forge build`，并留出本机 8546 端口：
+
+```powershell
+node scripts/vault-fork-rehearsal.ts                 # 结束后自动关闭分叉
+node scripts/vault-fork-rehearsal.ts --keep-running  # 保留分叉，可以手动试运行程序
+```
+
+脚本启动本地 Anvil 分叉，用本次运行临时生成的密钥部署金库，从 WBTC/USDT 池转入 2,000 USDT，然后依次检查：远离目标时买入、金库拒绝过快的连续买入、区间内等待、越权调用被拒、池价滞后时成交，以及全部理由哈希与链上一致。分叉上没有其他交易者，交易所参考价由脚本相对池价设定。结果写入临时目录的 `summary.json`。证据标记为 `anvil fork`。

@@ -125,7 +125,7 @@ Regenerate the file if `src/AgentExecutor.sol` or `foundry.toml` changes before 
 
 RebalanceVault holds USDT and up to four assets and keeps them near target weights that the owner sets. Each asset trades only against USDT, in one pool the owner chose. AgentExecutor limits how much the operator may trade and at what price. RebalanceVault also limits the direction: the bot key can trade an asset only toward its target. The contract has no upgrade mechanism, token approvals, or arbitrary call entry point, and tokens leave only to the owner.
 
-Status: not deployed on mainnet. The evidence is 18 unit tests, 4 fork tests against the real HSKSwap pools at block 30,646,775, and a deployment simulation against mainnet state.
+Status: not deployed on mainnet. The evidence is 18 unit tests, 4 fork tests against the real HSKSwap pools at block 30,646,775, a deployment simulation against mainnet state, and a rehearsal on a local fork in which the engine's operator drove the vault through ten fills. The operator, the replay behind its rule and the rehearsal are described in [docs/REBALANCING.md](../docs/REBALANCING.md).
 
 ## What every trade must satisfy
 
@@ -195,11 +195,11 @@ $env:HSK_RPC_URL="https://mainnet.hsk.xyz"; forge test --match-path "test/fork/R
 
 ```powershell
 $env:OWNER_ADDRESS = Read-Host 'Public MetaMask owner address'
-$env:BOT_PRIVATE_KEY = [System.Net.NetworkCredential]::new('', (Read-Host 'Bot private key (0x-prefixed)' -AsSecureString)).Password
+$env:REBALANCE_BOT_PRIVATE_KEY = [System.Net.NetworkCredential]::new('', (Read-Host 'Bot private key (0x-prefixed)' -AsSecureString)).Password
 $env:HSK_RPC_URL = 'https://mainnet.hsk.xyz'
 forge script script/DeployRebalanceVault.s.sol:DeployRebalanceVault --rpc-url $env:HSK_RPC_URL
 forge script script/DeployRebalanceVault.s.sol:DeployRebalanceVault --rpc-url $env:HSK_RPC_URL --broadcast
-Remove-Item Env:BOT_PRIVATE_KEY
+Remove-Item Env:REBALANCE_BOT_PRIVATE_KEY
 ```
 
 Verify as for AgentExecutor, with `src/RebalanceVault.sol:RebalanceVault`. For a manual upload use `verify/RebalanceVault.standard-input.json`. It carries this source with the AgentExecutor file's compiler settings, and compiling it with solc 0.8.26 gives the same bytecode as `forge build`. Regenerate it if `src/RebalanceVault.sol` or `foundry.toml` changes before deployment.
