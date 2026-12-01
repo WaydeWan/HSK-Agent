@@ -16,7 +16,7 @@
   - **+ Video**：按 [DEMO_SCRIPT.md](DEMO_SCRIPT.md) 录好后填 YouTube 链接。
   - **+ Other**：演示文稿的分享链接或 PDF。
   - **网址栏**：已填公开证据页 `https://waydewan.github.io/HSK-Agent/`。它和左栏的 GitHub 仓库地址不是一回事，两个都留着。
-  - 详情里不写实盘成交（2026-11-30 定）；只保留主网合约地址，入选 Demo 和领奖都要求合约在主网上。
+  - 详情里保留主网合约地址：入选 Demo 和领奖都要求合约在主网上。
   - **公开证据页**：已发布在 `https://waydewan.github.io/HSK-Agent/`，`site/` 有改动并推送到 main 后会自动重新发布。
 
 ## 右栏：Build 详情（整段复制到编辑器，替换原来的内容）

@@ -24,6 +24,9 @@ button { font: inherit; }
 .muted, dt { color: var(--muted); }
 
 .topbar {
+  position: sticky;
+  top: 0;
+  z-index: 10;
   border-bottom: 1px solid var(--line);
   background: #151820;
 }
@@ -200,7 +203,7 @@ dd { overflow-wrap: anywhere; }
 .chart-dot { fill: var(--positive); }
 .chart-empty { font-family: inherit; font-size: 0.85rem; text-align: center; }
 
-.wallet-panel { scroll-margin-top: 1.25rem; }
+.wallet-panel { scroll-margin-top: 5.5rem; }
 .wallet-panel:target { border-color: var(--accent); }
 .wallet-account, .wallet-details dd { font-family: ui-monospace, Consolas, monospace; }
 .wallet-details {
@@ -225,7 +228,7 @@ dd { overflow-wrap: anywhere; }
   font-weight: 650;
 }
 
-.execution-panel { padding: 1rem; scroll-margin-top: 1.25rem; }
+.execution-panel { padding: 1rem; scroll-margin-top: 5.5rem; }
 .execution-panel:target { border-color: var(--accent); }
 .order-fields, .autogap-fields {
   display: grid;
@@ -398,6 +401,8 @@ dd { overflow-wrap: anywhere; }
 .owner-review div { display: grid; grid-template-columns: minmax(7rem, 35%) minmax(0, 1fr); gap: 0.6rem; }
 
 @media (max-width: 1000px) {
+  .topbar { position: static; }
+  .wallet-panel, .execution-panel { scroll-margin-top: 1.25rem; }
   .market-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 17.75rem), 1fr)); }
 }
 

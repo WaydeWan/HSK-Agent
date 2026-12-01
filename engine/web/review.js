@@ -175,6 +175,7 @@ export function setupReviewPanel({ getJson, notice, refreshExecution }) {
 
   onLanguageChange(render);
   panel.hidden = false;
+  byId('review-link').hidden = false;
   void refresh();
   window.setInterval(() => { if (!busy) void refresh(); }, REFRESH_MS);
   return refresh;

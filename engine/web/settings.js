@@ -20,7 +20,10 @@ export function formatSetting(key, value) {
 
 /** One "Label: from → to" line per changed setting. */
 export function changeLines(changes, current) {
-  return SETTING_KEYS.filter(key => Object.hasOwn(changes ?? {}, key)).map(key => {
+  const keys = SETTING_KEYS.filter(key => Object.hasOwn(changes ?? {}, key));
+  // The AI may repeat a setting that stays as it is; the card lists what changes.
+  const changed = keys.filter(key => !current || !Object.hasOwn(current, key) || current[key] !== changes[key]);
+  return (changed.length ? changed : keys).map(key => {
     const before = current && Object.hasOwn(current, key) ? formatSetting(key, current[key]) : null;
     const after = formatSetting(key, changes[key]);
     return before === null ? `${settingLabel(key)}: ${after}` : `${settingLabel(key)}: ${before} → ${after}`;
