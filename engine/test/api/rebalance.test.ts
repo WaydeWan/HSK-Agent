@@ -30,3 +30,31 @@ test('small drifts stay inside the band and invalid inputs are rejected', () => 
   assert.deepEqual(holdingsFromBalances({ USDT: 25_000_000n, WHSK: 0n, WETH: 10n ** 17n, WBTC: 50_000n }),
     { USDT: 25, WHSK: 0, WETH: 0.1, WBTC: 0.0005 });
 });
+
+test('adaptive mode gives each asset its own band and trades back to the inner edge', () => {
+  // 10,000 USDT: WETH is 4.0 points over its target and WBTC 1.0 point under.
+  const holdings = parseHoldings({ USDT: 2700, WETH: 2.2, WBTC: 2900 / prices.WBTC });
+  const targets = parseTargets({ USDT: 30, WETH: 40, WBTC: 30 });
+  const fixed = planRebalance({ holdings, targets, prices });
+  assert.deepEqual(fixed.legs.map(leg => [leg.side, leg.asset, Math.round(leg.amountUsdt)]), [['sell', 'WETH', 400]]);
+  assert.equal('adaptive' in fixed, false);
+  assert.equal(fixed.rows.some(row => 'band' in row), false);
+
+  // WETH: volatile and in a thin pool. WBTC: no inputs, so it keeps the fixed 2-point band.
+  const plan = planRebalance({ holdings, targets, prices, adaptive: { inputs: { WETH: { sigmaDaily: 0.05, depthUsdt: 40_000 } } } });
+  assert.equal(plan.adaptive, true);
+  const weth = plan.rows.find(row => row.symbol === 'WETH')!;
+  assert.ok(weth.band && weth.band.bandPct > 2 && weth.band.bandPct < 4, `band ${weth.band?.bandPct}`);
+  assert.equal(plan.rows.find(row => row.symbol === 'WBTC')!.band, undefined);
+  // The sale stops at the inner edge of the band, so it is smaller than the fixed plan's 400 USDT.
+  assert.deepEqual(plan.legs.map(leg => [leg.side, leg.asset]), [['sell', 'WETH']]);
+  assert.ok(Math.abs(plan.legs[0].amountUsdt - (400 - 10_000 * weth.band.innerPct / 100)) < 1e-6);
+  assert.deepEqual(plan.skipped.map(item => item.asset), ['WBTC']);
+
+  // A calmer asset in a deep pool gets a narrower band than the fixed one; a wilder one is left alone.
+  const calm = planRebalance({ holdings, targets, prices, adaptive: { inputs: { WBTC: { sigmaDaily: 0.01, depthUsdt: 400_000 } } } });
+  assert.deepEqual(calm.legs.map(leg => [leg.side, leg.asset]), [['sell', 'WETH'], ['buy', 'WBTC']]);
+  const wild = planRebalance({ holdings, targets, prices, adaptive: { inputs: { WETH: { sigmaDaily: 0.3, depthUsdt: 40_000 } } } });
+  assert.equal(wild.legs.length, 0);
+  assert.deepEqual(wild.skipped.map(item => item.asset), ['WETH', 'WBTC']);
+});
