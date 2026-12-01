@@ -120,3 +120,86 @@ Checked on 2026-11-26: the HSK Chain Blockscout verification API is up, lists so
 4. Upload the file. Blockscout reads the constructor arguments from the creation transaction.
 
 Regenerate the file if `src/AgentExecutor.sol` or `foundry.toml` changes before deployment.
+
+# RebalanceVault
+
+RebalanceVault holds USDT and up to four assets and keeps them near target weights that the owner sets. Each asset trades only against USDT, in one pool the owner chose. AgentExecutor limits how much the operator may trade and at what price. RebalanceVault also limits the direction: the bot key can trade an asset only toward its target. The contract has no upgrade mechanism, token approvals, or arbitrary call entry point, and tokens leave only to the owner.
+
+Status: not deployed on mainnet. The evidence is 18 unit tests, 4 fork tests against the real HSKSwap pools at block 30,646,775, a deployment simulation against mainnet state, and a rehearsal on a local fork in which the engine's operator drove the vault through ten fills. The operator, the replay behind its rule and the rehearsal are described in [docs/REBALANCING.md](../docs/REBALANCING.md).
+
+## What every trade must satisfy
+
+Weights are valued at each pool's time-weighted average price over `twapWindow`. A trade that fails any check reverts with its swap.
+
+| Check | Rule |
+|---|---|
+| Caller | `rebalance` is for the bot. `keeperRebalance` is for anyone, and the contract chooses its direction and size. |
+| Drift | The asset is at least `minDriftBps` from its target for the bot, or `keeperBandBps` for anyone. |
+| Direction | The asset ends closer to its target than it started, and passes the target by at most `crossTolBps`. |
+| Pool impact | The swap stops at the average tick plus or minus `maxImpactTicks`. An order too large for the pool fills partly. |
+| Price | The output is at most `maxSlippageBps` worse than the average price. A better price is never rejected. The bot's own `minOut` applies pro rata to a partial fill. |
+| Size | The USDT value traded is within `maxTradeQuote` per trade and `dailyQuoteLimit` per UTC day. |
+| Oracle (optional) | With a feed and `maxOracleDevBps` set, the fill is at most that much worse than the feed. A stale, empty or unreadable feed stops the trade. |
+| Callback | The swap callback pays the active pool once, in the input token, and never more than requested. |
+
+Each `Rebalanced` event carries the weights before and after, the average price used, the caller and `reasonHash`, the hash of the agent's decision record for that trade.
+
+## Contract interface
+
+The constructor takes `(owner, bot, usdt, limits, initialAssets)` and configures the assets at creation, so the deployer needs no owner right.
+
+| Function | Caller | Effect |
+|---|---|---|
+| `rebalance(index, buyAsset, amountIn, minOut, deadline, reasonHash)` | Bot | Buys the asset with USDT when `buyAsset` is true, or sells it for USDT. Returns the output amount. |
+| `keeperRebalance(index)` | Anyone | Once the asset is past the keeper band, trades it toward its target. Size is the drift at the average price, capped at `maxTradeQuote`. |
+| `addAsset`, `setAsset`, `setTargets` | Owner | Configure assets and target weights in basis points. Targets may add up to at most 100%; the rest is USDT. |
+| `setLimits(limits)` | Owner | Replaces all limits. `crossTolBps` must be below `minDriftBps`, and a non-zero `keeperBandBps` above it. |
+| `setBot(bot)` | Owner | Replaces the bot. |
+| `pause()` | Owner or bot | Blocks `rebalance` and `keeperRebalance`. |
+| `unpause()` | Owner | Re-enables them. |
+| `withdraw(token, amount)` | Owner | Transfers tokens to the owner, also while paused. |
+| `transferOwnership(to)`, `acceptOwnership()` | Owner, pending owner | Two-step ownership transfer. |
+| `portfolio()` | Anyone | Total value, USDT balance, and each asset's value and weight (parts per million) at the average prices. |
+| `assets(index)`, `assetCount()`, `limits()`, `twapSqrtPrice(index)`, `currentDay()`, `usedToday()` | Anyone | Read configuration and daily usage. |
+
+## Threat model
+
+| Scenario | What the contract does and where risk remains |
+|---|---|
+| Leaked bot key | The key can trade only when an asset is off target, only toward the target, within the price guards and caps, or pause. It cannot withdraw, configure, resume, or move the portfolio away from the owner's weights. By trading against itself it can cost the vault up to about `maxSlippageBps` of `dailyQuoteLimit` per day: 15 USDT with the script defaults. |
+| Bot offline | Past the keeper band anyone can trigger the rebalance. A caller can time the call, but the direction, size and price guards are the contract's. |
+| Manipulated pool | Weights and guards use the pool's own average price. Holding a thin pool away from the market for the whole window moves that average, and with it the drift the contract sees and the price it accepts. The daily cap bounds the amount exposed. An independent on-chain feed would close this, and none is readable (next row). |
+| APRO access control | The APRO feeds on HSK Chain reject reads from contracts that APRO has not allowlisted, so the script deploys with the oracle guard off. If the owner configures a feed that the vault cannot read, trades for that asset revert. |
+| Owner key loss | A nominated pending owner can accept ownership. Otherwise withdrawals and configuration become unavailable, while the bot and the keeper can still rebalance under the existing settings. |
+
+## Test, deploy and verify with PowerShell
+
+The unit suite runs with `forge test`. The fork suite needs `HSK_RPC_URL` and historical state at block 30,646,775.
+
+```powershell
+Set-Location E:\HSK\contracts
+forge test --match-path "test/RebalanceVault.t.sol"
+$env:HSK_RPC_URL="https://mainnet.hsk.xyz"; forge test --match-path "test/fork/RebalanceVault.fork.t.sol"
+```
+
+`DeployRebalanceVault.s.sol` deploys a vault for WHSK and WETH against USDT. The bot key signs and funds the deployment and receives no owner right. The owner is the MetaMask address in `OWNER_ADDRESS` and funds the vault afterwards with ordinary token transfers. The simulation estimated 4.9 million gas.
+
+| Setting | Script default |
+|---|---|
+| Targets | 20% WHSK and 20% WETH, the rest in USDT. Override with `TARGET_WHSK_BPS` and `TARGET_WETH_BPS`. |
+| Average price window | 1,800 seconds |
+| Minimum drift, overshoot tolerance, keeper band | 0.5, 0.25 and 10 percentage points |
+| Price guard and pool impact limit | 1.5% and 150 ticks |
+| Caps | 100 USDT per trade and 1,000 USDT per day |
+| Oracle guard | Off |
+
+```powershell
+$env:OWNER_ADDRESS = Read-Host 'Public MetaMask owner address'
+$env:REBALANCE_BOT_PRIVATE_KEY = [System.Net.NetworkCredential]::new('', (Read-Host 'Bot private key (0x-prefixed)' -AsSecureString)).Password
+$env:HSK_RPC_URL = 'https://mainnet.hsk.xyz'
+forge script script/DeployRebalanceVault.s.sol:DeployRebalanceVault --rpc-url $env:HSK_RPC_URL
+forge script script/DeployRebalanceVault.s.sol:DeployRebalanceVault --rpc-url $env:HSK_RPC_URL --broadcast
+Remove-Item Env:REBALANCE_BOT_PRIVATE_KEY
+```
+
+Verify as for AgentExecutor, with `src/RebalanceVault.sol:RebalanceVault`. For a manual upload use `verify/RebalanceVault.standard-input.json`. It carries this source with the AgentExecutor file's compiler settings, and compiling it with solc 0.8.26 gives the same bytecode as `forge build`. Regenerate it if `src/RebalanceVault.sol` or `foundry.toml` changes before deployment.

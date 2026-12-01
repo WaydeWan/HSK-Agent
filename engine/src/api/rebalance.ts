@@ -1,12 +1,18 @@
 import { ASSETS, POOLS, USDT } from '../config.ts';
 import type { Asset } from '../config.ts';
 import { SMART_ORDER_DEFAULTS } from '../orders/config.ts';
+import { ADAPTIVE_BAND_DEFAULTS, assetBand } from '../rebalance/policy.ts';
+import type { AdaptiveBandParams } from '../rebalance/policy.ts';
 import { RequestError } from './request.ts';
 
 /**
  * Smart rebalancing: turns target weights into buy and sell legs, valued at the exchange reference. The legs run
  * as ordinary smart orders, so each one still waits for the pool to be on the right side of the exchange price
  * instead of swapping at once. Nothing executes until the user confirms the drafts.
+ *
+ * The no-trade band is fixed by default. In adaptive mode each asset gets its own band from its volatility and
+ * its pool's depth (see ../rebalance/policy.ts), and a breach trades back to the inner edge of that band instead
+ * of all the way to the target.
  */
 
 export const REBALANCE_SYMBOLS = ['USDT', ...ASSETS] as const;
@@ -55,13 +61,18 @@ export function holdingsFromBalances(balances: Readonly<Record<string, bigint | 
   })) as Amounts;
 }
 
+/** What the adaptive band needs to know about one asset: its volatility per √day (a fraction) and its pool depth. */
+export type AdaptiveInputs = Partial<Record<Asset, { sigmaDaily: number; depthUsdt: number }>>;
+
 export function planRebalance({ holdings, targets, prices, bandPct = REBALANCE_DEFAULTS.bandPct,
-  minLegUsdt = SMART_ORDER_DEFAULTS.clipMinUsdt }: {
+  minLegUsdt = SMART_ORDER_DEFAULTS.clipMinUsdt, adaptive }: {
   holdings: Amounts;
   targets: Amounts;
   prices: Partial<Record<Asset, number | null>>;
   bandPct?: number;
   minLegUsdt?: number;
+  /** Adaptive mode. An asset without inputs keeps the fixed bandPct and trades back to its target. */
+  adaptive?: { inputs: AdaptiveInputs; params?: AdaptiveBandParams };
 }) {
   const price = (symbol: RebalanceSymbol) => {
     if (symbol === 'USDT') return 1;
@@ -79,17 +90,29 @@ export function planRebalance({ holdings, targets, prices, bandPct = REBALANCE_D
   const threshold = Math.max(minLegUsdt, totalValueUsdt * bandPct / 100);
   const rows = valued.map(row => {
     const targetValueUsdt = totalValueUsdt * targets[row.symbol] / 100;
+    const inputs = row.symbol === 'USDT' ? undefined : adaptive?.inputs[row.symbol];
+    const band = inputs && assetBand({ targetPct: targets[row.symbol], totalValueUsdt, sigmaDaily: inputs.sigmaDaily,
+      depthUsdt: inputs.depthUsdt, params: adaptive?.params ?? ADAPTIVE_BAND_DEFAULTS });
     return { ...row, currentPct: row.valueUsdt / totalValueUsdt * 100, targetPct: targets[row.symbol],
-      deltaUsdt: targetValueUsdt - row.valueUsdt };
+      deltaUsdt: targetValueUsdt - row.valueUsdt, ...(band ? { band } : {}) };
   });
-  const legs = rows.filter(row => row.symbol !== 'USDT' && Math.abs(row.deltaUsdt) >= threshold)
-    .map(row => ({ asset: row.symbol as Asset, side: row.deltaUsdt > 0 ? 'buy' as const : 'sell' as const,
-      amountUsdt: Math.min(Math.abs(row.deltaUsdt), REBALANCE_DEFAULTS.maxLegUsdt) }))
+  const moves = rows.filter(row => row.symbol !== 'USDT').map(row => {
+    const size = Math.abs(row.deltaUsdt);
+    const trigger = row.band ? Math.max(minLegUsdt, totalValueUsdt * row.band.bandPct / 100) : threshold;
+    // An adaptive breach stops at the inner edge of the band: the last stretch to the target costs the most per
+    // unit of tracking error it removes.
+    const amount = row.band ? size - totalValueUsdt * row.band.innerPct / 100 : size;
+    return { row, size, amountUsdt: size >= trigger && amount >= minLegUsdt ? amount : 0 };
+  });
+  const legs = moves.filter(move => move.amountUsdt > 0)
+    .map(({ row, amountUsdt }) => ({ asset: row.symbol as Asset, side: row.deltaUsdt > 0 ? 'buy' as const : 'sell' as const,
+      amountUsdt: Math.min(amountUsdt, REBALANCE_DEFAULTS.maxLegUsdt) }))
     // Sells first: in live mode their USDT funds the buys.
     .sort((a, b) => (a.side === b.side ? b.amountUsdt - a.amountUsdt : a.side === 'sell' ? -1 : 1));
-  const skipped = rows.filter(row => row.symbol !== 'USDT' && Math.abs(row.deltaUsdt) > 0.005 && Math.abs(row.deltaUsdt) < threshold)
-    .map(row => ({ asset: row.symbol, deltaUsdt: row.deltaUsdt }));
-  return { totalValueUsdt, thresholdUsdt: threshold, bandPct, rows, legs, skipped };
+  const skipped = moves.filter(move => move.amountUsdt === 0 && move.size > 0.005)
+    .map(({ row }) => ({ asset: row.symbol, deltaUsdt: row.deltaUsdt }));
+  return { totalValueUsdt, thresholdUsdt: threshold, bandPct, rows, legs, skipped,
+    ...(adaptive ? { adaptive: true as const } : {}) };
 }
 
 export type RebalancePlan = ReturnType<typeof planRebalance>;

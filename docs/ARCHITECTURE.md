@@ -31,10 +31,13 @@ HSKSwap 主池经常比交易所慢几个小时。Nunchi 用这段时差选择�
 | 行情监控与参考价 | 主循环每 10 秒读取三个 HSKSwap V3 主池的 QuoterV2 买卖报价。六家交易所各覆盖部分资产，每个资产配置四家。引擎过滤过时报价、取中位数并检查分歧，另与最近一次 APRO 读数比较。APRO 默认每 60 秒刷新。 | `src/monitor.ts`、`src/chain/`、`src/feeds/`、`src/reference.ts` |
 | 订单与条件触发 | 比较不同分笔金额的边际，选择合格报价并计算最低回收额。止盈、抄底在交易所价格达标后启动智能执行窗口。移动止损跟踪交易所最高参考价，触发后进入紧急卖出窗口。 | `src/orders/types.ts`、`src/orders/decide.ts` |
 | 智能调仓 | 按交易所参考价计算持仓与目标权重之差，跳过小于门槛的偏差，按先卖后买的顺序生成智能执行单草稿。合约里有余额时默认读取合约余额，影子模式由用户提供持仓。 | `src/api/rebalance.ts`、`src/api/runner.ts` |
+| 调仓策略与回放 | 用同一段决策代码比较立即兑换、智能执行单和「按偏离定价」三种执行方式。按偏离定价指资产偏离目标越远，对相对交易所价格的要求越低。随波动率调整的区间也已实现，回放后没有设为默认。 | `src/rebalance/policy.ts`、`src/rebalance/agent.ts`、`src/rebalance/replay.ts`、`src/rebalance/run.ts` |
+| 调仓金库运行程序 | 无人值守。每个周期读取金库并按交易所参考价估值，池价达到当前偏离对应的门槛时，每种资产最多发一笔交易。默认只模拟，加 `--live` 才签名。每笔交易把决策记录的哈希写到链上，`--verify` 逐笔核对。 | `src/rebalance/vault.ts`、`scripts/vault-fork-rehearsal.ts` |
 | 待确认草稿 | 网页、对话和 MCP 共用同一份内存草稿列表。用户可在「订单 → 待确认草稿」确认或丢弃，草稿 15 分钟后过期。确认后的订单和定投计划写入引擎状态。 | `src/api/drafts.ts`、`src/api/runner.ts`、`web/execution.js` |
 | 自动价差模式 | 每种资产有独立的交易预算和库存上限。同资产有活跃用户订单时让其优先。卡片列出等待原因、退出条件和按当前池子报价估算的平仓盈亏。 | `src/autogap/`、`src/api/runner.ts`、`web/execution.js` |
 | 执行与风控 | 影子模式读取主网行情并模拟成交。链上执行检查参考价、池价跳变、日亏损、连续失败、RPC 错误率和急停状态，发送前做 `eth_call` 模拟。主网启动须显式指定 `--confirm-mainnet`。 | `src/runner/`、`src/risk/`、`src/exec/` |
 | 链上合约 | `AgentExecutor` 每次调用只兑换一个白名单池，检查单笔和每日限额、最低回收额、期限、TWAP 及暂停状态，仅允许向所有者提款，合约不可升级。 | `contracts/src/AgentExecutor.sol`（仓库根目录） |
+| 调仓金库合约 | `RebalanceVault` 持有 USDT 和最多四种资产。机器人密钥只能把偏离的资产朝目标权重方向交易，并受池子均价保护、价格冲击上限、单笔和每日限额约束。偏离超过守护区间后，任何人都可以触发调仓。提款和配置只归所有者，合约不可升级。尚未部署到主网。 | `contracts/src/RebalanceVault.sol`（仓库根目录） |
 | 记分牌与历史统计 | 记分牌逐笔显示相对交易所参考价的成交边际、可用的 APRO 对比以及主网交易链接。历史统计用于估算等待时间，执行报告对照下单时点的立即兑换报价。 | `src/store/scoreboard.ts`、`src/orders/report.ts`、`src/stats/`、`src/replay/` |
 | 三语对话 | OpenAI 工具调用查询持仓、盈亏和等待原因，估算等待时间，起草全部订单和调仓计划。对话卡片可提出仓位、频率、风险和目标资产调整。用户点击应用，链上限额改动则交给所有者面板签名。 | `src/agent/tools.ts`、`src/agent/backend.ts`、`src/api/chat.ts`、`web/chat.js` |
 | AI 参数回测 | 对话及复盘提出数值调整时，系统用同一组历史样本和自动价差决策代码回放当前与拟议设置。有结果时，卡片展示扣 Gas 前的总盈亏和卖出次数。用户也可以单独询问某个设置的回放结果。 | `src/autogap/backtest.ts`、`src/autogap/replay.ts`、`src/api/runner.ts` |
@@ -65,6 +68,7 @@ HSKSwap 主池经常比交易所慢几个小时。Nunchi 用这段时差选择�
 | 移动止损 | 用户 | 交易所参考价创新高时按设定回撤比例抬高止损价。回落至触发价后，按止损规则紧急卖出。 |
 | 智能定投 | 用户设定计划 | 默认每 24 小时生成一个智能买单，每个子单有 20 小时的执行窗口。 |
 | 智能调仓 | 用户设定目标权重 | 以 USDT 计价，先列减仓卖单、再列增仓买单。确认后的各笔智能单独立等候有利池价。 |
+| 金库调仓 | 运行程序按所有者设定的目标权重自主发起 | 无需逐笔确认。每笔最多 100 USDT，只朝目标方向。在目标处要求比交易所价格好 50 bps，在 2 个百分点的区间边界接受差 30 bps，偏离达到区间两倍后接受差 100 bps。 |
 | 自动价差模式 | Agent 按启用的策略自主发起 | 池子便宜时用独立预算买入，池子贵时卖出本策略的库存。持仓超时后逐步放宽卖出门槛，亏损达到止损线时按紧急退出条件判断。 |
 
 ## 交易安全
@@ -77,12 +81,15 @@ HSKSwap 主池经常比交易所慢几个小时。Nunchi 用这段时差选择�
 
 所有者用 MetaMask 签名修改限额、暂停或恢复交易和提款。机器人可以在限额内交易或暂停，提款只能转给所有者。
 
+调仓金库的机器人密钥权限更窄。`RebalanceVault` 拒绝任何背离目标权重方向的交易，机器人不能提款、修改目标权重，也不能在暂停后恢复交易。运行程序随每笔交易发出的最低回收额正好对应它当时要求的价格，合约按实际成交比例检查。金库尚未部署到主网。
+
 ## 谁持有什么
 
 | 东西 | 谁持有 | 放在哪 | 能做什么 |
 |---|---|---|---|
 | 所有者钱包 | 项目负责人（在自己的 MetaMask 里新建的账户） | MetaMask，私钥不进项目文件 | 存入、修改限额、暂停或恢复、提取资金 |
 | 机器人密钥 | 运行引擎的电脑 | 那台电脑的 `.env` | 在执行合约上只能调用 `execute` 和 `pause`，钱包里只放 Gas |
+| 金库机器人密钥 | 运行金库程序的电脑 | 那台电脑的 `.env`（`REBALANCE_BOT_PRIVATE_KEY`） | 在金库合约上只能调用 `rebalance` 和 `pause`，而且只能朝目标方向交易，钱包里只放 Gas |
 | OpenAI key | 运行引擎的电脑 | 那台电脑的 `.env` | 只用于对话和 AI 复盘 |
 | 合约地址、钱包公开地址 | 公开 | README、浏览器 | 任何人都可以查看 |
 
@@ -93,7 +100,9 @@ HSKSwap 主池经常比交易所慢几个小时。Nunchi 用这段时差选择�
 - **影子模式（shadow）**使用真实主网行情模拟成交。从 `engine/` 运行 `node src/summary.ts` 可以汇总 `engine/data/monitor/*.jsonl` 监控日志。2026-11-27 的雷达扫描在 18 个 V3 池中发现，深度主要集中在 WHSK（约 83.5 万美元）、WBTC（约 9.1 万）和 WETH（约 8.5 万）三个主池。其他参与 WHSK 跨 DEX 报价的场地只有约 70–490 美元的流动性，1、5、20 USDT 三档均未找到扣除估算 Gas 后盈利的往返路线。
 - **主网分叉（mainnet fork）**演练在本地副本中部署合约、存入 100 USDT，再用 20 USDT 买入 WETH。回执、合约事件和记分牌记录相符。所有者面板也在副本上演练了暂停、恢复、存入和提取。
 - **主网合约**：`AgentExecutor` 已于 2026-11-30 部署到 HSK Chain 主网并验证源码，地址 [`0x5c9722c81dAc52FeF0181cACDA0adbc3F7177F64`](https://hsk.blockscout.com/address/0x5c9722c81dAc52FeF0181cACDA0adbc3F7177F64)。
-- **测试记录**包括 34 个合约单元及模糊测试、8 个合约主网分叉测试和 354 个引擎离线测试。
+- **调仓回放**用 2026-08-31 至 2026-11-27 的十分钟观测比较同一个 2% 区间的三种执行方式。USDT 60% / WHSK 20% / WETH 20% 的组合立即兑换要付出组合市值的 28–44 bps，按偏离定价的智能体反而赚到 4–12 bps，跟踪误差约 0.5 个百分点。方法、全部组合和局限见 [REBALANCING.md](REBALANCING.md)。
+- **金库分叉演练**在区块 30,873,902 的本地副本上部署 `RebalanceVault`、存入 2,000 USDT，运行程序完成十笔成交，每笔的链上理由哈希都与日志相符，越权操作全部被合约拒绝。
+- **测试记录**包括 52 个合约单元及模糊测试、12 个合约主网分叉测试和 372 个引擎离线测试。
 
 ## 技术选型
 
@@ -108,8 +117,8 @@ HSKSwap 主池经常比交易所慢几个小时。Nunchi 用这段时差选择�
 ## 目录
 
 ```
-docs/        ARCHITECTURE.md（本文）· SUBMISSION.md（提交文案）· DEMO_SCRIPT.md（视频脚本）· codex/（给 Codex 的任务说明）
+docs/        ARCHITECTURE.md（本文）· REBALANCING.md（调仓的证据与金库设计）· SUBMISSION.md（提交文案）· DEMO_SCRIPT.md（视频脚本）· codex/（给 Codex 的任务说明）
 research/    分析脚本、数据、FINDINGS.md
 engine/      引擎、接口、网页（见 engine/README.md）
-contracts/   AgentExecutor 合约（见 contracts/README.md）
+contracts/   AgentExecutor 与 RebalanceVault 合约（见 contracts/README.md）
 ```

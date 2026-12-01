@@ -7,6 +7,7 @@
 - Build 已于 2026-11-26 创建并提交到 **AI Agent Trading** 赛道：`https://dorahacks.io/build/52076`。成员：Wayde（所有者）、yigel124、Yiping-Yin、peidongliu。
 - 截止前可以随时修改：登录后打开 Build 页面，点编辑，改完保存即可，不需要重新提交。
 - 2026-11-27 已完成：右栏的 Build 详情换成了下方文案；GitHub 仓库的 About 填好了简介、网址和标签。
+- 2026-12-01 下方文案新增了调仓金库、调仓回放和金库分叉演练三处内容，测试数也已更新。**这些改动还没有同步到 DoraHacks 页面**，合并后需要把整段再粘贴一次。
 - 比赛规则（比赛页 Submission Requirements 和 Q&A，2026-11-30 再核对）：
   - 规则页写“请提供演示视频和 Git 链接”；Q&A 第 31 条说交 Git 仓库、演示视频和项目基本信息就够，演示文稿不是必须的。提交时没有部署要求（Q&A 第 18 条）。
   - 没有最低交易量要求（Q&A 第 27 条），盈利不是评分项，主要看功能（Q&A 第 28 条）。
@@ -38,6 +39,7 @@ In 2,132 ten-minute samples, WBTC/USDT was more than 1% away from Binance 62% of
 - **Smart execution and DCA.** Buy or sell in clips when the pool quote meets the required edge against the exchange. The required edge relaxes toward the deadline. Smart DCA schedules a daily smart buy.
 - **Stops and conditional orders.** A lag-aware stop-loss starts an urgent sale when the exchange falls to the stop. A trailing stop tracks the highest exchange price seen and sells on a pullback. Take-profit arms a smart sell when the exchange rises to the target. Buy-the-dip arms a smart buy when it falls to the target. Both then wait for a suitable pool quote.
 - **Smart rebalancing.** Give target weights. Nunchi uses the holdings you enter, or the contract's balances once it is funded. It drafts sells first, then buys. You confirm each leg, and each smart order waits for its own price.
+- **Rebalancing vault.** Fund a `RebalanceVault`, set target weights, and an unattended operator keeps it on target in clips of up to 100 USDT. The further an asset has drifted, the less the operator insists on a good price, so near the target it trades only when the lagging pool pays. Each trade carries the hash of its decision record on chain.
 - **Auto-gap mode and scoreboard.** With a separate small budget, auto-gap buys when the pool is cheap and sells its own inventory when the rules allow. Each card shows the wait reason and estimated P&L if sold into the pool now. The fill scoreboard compares execution with the exchange and available APRO prices.
 
 ## How the AI works
@@ -117,17 +119,18 @@ node src/replay/run.ts --asset all --side both --data-dir ../research/data/exten
 node src/autogap/replay.ts --asset all --data-dir ../research/data/extended --usable-only
 ```
 
+- **Rebalancing replay (2026-08-31 → 2026-11-27).** A weight leaves its band because the exchange moved, while the pool still quotes the old price. For a portfolio of 60% USDT, 20% WHSK and 20% WETH with a 2% band, swapping at once cost 28–44 bps of the portfolio in 88 days. The drift-aware agent instead gained 4–12 bps against the exchange price at each fill and held the weights about 0.5 points from target, half the tracking error of smart-order legs at a similar price. It requires +50 bps at the target, −30 bps at the band and −100 bps from twice the band outward. A volatility-adaptive band was also built and tested. It did not beat fixed bands, so it is not the default. Fills leave later pool prices unchanged and gas is excluded. Details are in `docs/REBALANCING.md`.
 - **Mainnet read-only (radar, 2026-11-27).** Of 18 HSKSwap V3 pools, only three had substantial depth (WHSK ~$835k, WBTC ~$91k, WETH ~$85k). The smaller WHSK venues held only ~$70–$490 each. Across the sizes tested from 1–20 USDT, no cross-DEX round trip covered fees and estimated gas. This is why Nunchi trades the main pools against the exchange lag.
 - **Shadow mode on mainnet prices, 2026-11-26 to 11-30.** The real engine with simulated fills: 22 of 27 fills beat the exchange price at that moment, by 0.80% on average over all 27. That is execution edge, not profit. Auto-gap made 26 of them and closed five round trips of 80–90 USDT: −0.64, −0.57 and +1.35 USDT on WBTC, −1.77 and −0.27 USDT on WETH. They captured +6.79 USDT of edge, price moves while the positions were open cost 8.69 USDT, and realized P&L was −1.89 USDT before gas (as of 11-30 23:00 UTC, no open position). One WBTC position was held for about 55 hours because the computer was off. Simulated fills do not move the real pool, which we estimate flatters the first four round trips by about 0.7 USDT.
-- **Mainnet fork.** A local deployment funded with 100 USDT bought WETH with 20 USDT. The receipt, gas, event and decision hash matched the scoreboard. The owner panel exercised pause, resume, deposit and withdrawal on the fork.
+- **Mainnet fork.** A local deployment funded with 100 USDT bought WETH with 20 USDT. The receipt, gas, event and decision hash matched the scoreboard. The owner panel exercised pause, resume, deposit and withdrawal on the fork. A second rehearsal deployed `RebalanceVault` with 2,000 USDT and ran the unattended operator: ten fills reached both 20% targets, the vault refused one clip priced more than 1.5% below its 30-minute average, the contract rejected a sale away from the target, a withdrawal by the bot and a trade by a stranger, and every logged reason matched its on-chain hash. On a fork the script sets the exchange reference relative to the pool price.
 - **Mainnet contract.** `AgentExecutor` is deployed on HSK Chain mainnet with verified source at [0x5c9722c81dAc52FeF0181cACDA0adbc3F7177F64](https://hsk.blockscout.com/address/0x5c9722c81dAc52FeF0181cACDA0adbc3F7177F64) (block 30,840,141, 2026-11-30).
 - **Public evidence page.** The [evidence page](https://waydewan.github.io/HSK-Agent/) recomputes each pool's gap to the exchange in your own browser, right now and over the last seven days.
-- **Tests.** 34 unit and fuzz contract tests, 8 mainnet-fork contract tests and 354 offline engine tests.
+- **Tests.** 52 unit and fuzz contract tests, 12 mainnet-fork contract tests and 372 offline engine tests.
 - **Tested and dropped.** We replayed resting the unfilled part of an order in the pool as a range order. It left 100 USDT orders worse off than plain waiting, and helped 500 USDT orders by a few basis points only under an optimistic fill model, so the executor stays swap-only. The replay is in `research/FINDINGS.md`, section 14.
 
 ## Safety
 
-The AI cannot confirm orders, sign or send transactions. The execution layer checks reference freshness and agreement, pool price jumps, daily loss and consecutive failures, and has a kill switch. It simulates every swap with `eth_call` before sending. The non-upgradeable `AgentExecutor` enforces whitelisted pools, per-trade and daily caps, a minimum output, a TWAP guard and a pause. Withdrawals can go only to the owner.
+The AI cannot confirm orders, sign or send transactions. The execution layer checks reference freshness and agreement, pool price jumps, daily loss and consecutive failures, and has a kill switch. It simulates every swap with `eth_call` before sending. The non-upgradeable `AgentExecutor` enforces whitelisted pools, per-trade and daily caps, a minimum output, a TWAP guard and a pause. Withdrawals can go only to the owner. `RebalanceVault` goes one step further for unattended rebalancing: its bot key can trade an asset only toward the owner's target weight, inside a price guard and caps, and cannot withdraw, change targets or resume after a pause. The vault has run on a mainnet fork and is not deployed on mainnet.
 
 APRO restricts contract reads on HSK Chain. The on-chain oracle guard is off by default pending allowlisting. The engine reads APRO off-chain for the scoreboard.
 
@@ -141,11 +144,11 @@ Seek APRO allowlisting for the contract. Research internal crossing between user
 
 ## 한국어 요약
 
-HSKSwap 풀 가격은 거래소보다 몇 시간씩 늦게 움직입니다. Nunchi는 이 시차를 이용해 15일 리플레이에서 WETH 100달러 매수 주문의 평균 체결 엣지를 즉시 스왑의 −0.68%에서 +0.31%로 높였습니다. WETH·WBTC 약 6개월, WHSK 약 7개월을 재현한 결과, 모든 자산의 매수와 매도에서 체결 시점을 고르면 즉시 스왑보다 체결된 주문당 평균 엣지가 0.22–0.37%p 높았습니다. 실행 계층은 10초마다 호가를 확인하고, 주문이 활성화되면 추가 확인 없이 분할 체결합니다. 익절·저점 매수·트레일링 손절과 목표 비중 리밸런싱을 지원합니다. AI 계층은 세 언어로 대화하고 매시간 시장을 리뷰하며, 자동 갭 모드의 수치 변경을 제안할 때 과거 데이터로 검증을 시도합니다. 기회 레이더에서 확인한 1–20 USDT 규모의 DEX 간 왕복 경로는 수수료와 예상 가스비를 차감하면 수익이 나는 경로가 없었습니다. AI는 주문을 확정하거나 거래에 서명·전송할 수 없으며 온체인 컨트랙트가 거래 한도를 강제합니다. 자세한 내용은 README.ko.md를 확인하세요.
+HSKSwap 풀 가격은 거래소보다 몇 시간씩 늦게 움직입니다. Nunchi는 이 시차를 이용해 15일 리플레이에서 WETH 100달러 매수 주문의 평균 체결 엣지를 즉시 스왑의 −0.68%에서 +0.31%로 높였습니다. WETH·WBTC 약 6개월, WHSK 약 7개월을 재현한 결과, 모든 자산의 매수와 매도에서 체결 시점을 고르면 즉시 스왑보다 체결된 주문당 평균 엣지가 0.22–0.37%p 높았습니다. 실행 계층은 10초마다 호가를 확인하고, 주문이 활성화되면 추가 확인 없이 분할 체결합니다. 익절·저점 매수·트레일링 손절과 목표 비중 리밸런싱을 지원합니다. 자금을 예치한 `RebalanceVault`는 무인 운영 프로그램이 목표 비중 쪽으로만 거래하며, 메인넷 포크에서 실행했습니다. AI 계층은 세 언어로 대화하고 매시간 시장을 리뷰하며, 자동 갭 모드의 수치 변경을 제안할 때 과거 데이터로 검증을 시도합니다. 기회 레이더에서 확인한 1–20 USDT 규모의 DEX 간 왕복 경로는 수수료와 예상 가스비를 차감하면 수익이 나는 경로가 없었습니다. AI는 주문을 확정하거나 거래에 서명·전송할 수 없으며 온체인 컨트랙트가 거래 한도를 강제합니다. 자세한 내용은 README.ko.md를 확인하세요.
 
 ## 中文简介
 
-HSKSwap 池价经常比交易所慢几个小时。在 15 天回放里，100 美元 WETH 买单立即兑换的平均成交边际是 −0.68%，Nunchi 择时成交后为 +0.31%。在约六个月（WETH、WBTC）至七个月（WHSK）的回放中，三种资产的买卖两侧均受益于择时，每笔有成交的订单比立即兑换平均多出 0.22–0.37 个百分点的边际。执行层每 10 秒看一次报价，订单生效后自主分笔成交，支持止盈、抄底、移动止损和按目标权重智能调仓。AI 层支持三语对话，每小时复盘，提出自动价差模式的数值调整时先尝试历史回放。机会雷达测过的 1–20 USDT 跨 DEX 往返路线扣除手续费和预计 Gas 后都没有盈利。AI 无权确认订单、签名或发送交易，链上合约强制执行限额。详见 README.zh-CN.md。
+HSKSwap 池价经常比交易所慢几个小时。在 15 天回放里，100 美元 WETH 买单立即兑换的平均成交边际是 −0.68%，Nunchi 择时成交后为 +0.31%。在约六个月（WETH、WBTC）至七个月（WHSK）的回放中，三种资产的买卖两侧均受益于择时，每笔有成交的订单比立即兑换平均多出 0.22–0.37 个百分点的边际。执行层每 10 秒看一次报价，订单生效后自主分笔成交，支持止盈、抄底、移动止损和按目标权重智能调仓。注资后的 `RebalanceVault` 由无人值守的运行程序调仓，合约只允许朝目标权重方向交易，已在主网分叉上跑通。AI 层支持三语对话，每小时复盘，提出自动价差模式的数值调整时先尝试历史回放。机会雷达测过的 1–20 USDT 跨 DEX 往返路线扣除手续费和预计 Gas 后都没有盈利。AI 无权确认订单、签名或发送交易，链上合约强制执行限额。详见 README.zh-CN.md。
 ````
 
 ## 提交前核对

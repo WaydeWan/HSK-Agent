@@ -39,12 +39,22 @@ export function publicSettings() {
 }
 
 export function createOperatorAccount() {
-  if (process.env.OPERATOR_PRIVATE_KEY !== undefined) return accountFromKey(process.env.OPERATOR_PRIVATE_KEY.trim());
-  return withSettingsFile(file => accountFromKey(file.OPERATOR_PRIVATE_KEY?.trim()));
+  return accountFromSetting('OPERATOR_PRIVATE_KEY');
 }
 
-function accountFromKey(key: string | undefined) {
-  if (!key) throw new Error('Set OPERATOR_PRIVATE_KEY in the environment or repository .env');
+/** The RebalanceVault bot key. It can only trade its vault toward the owner's targets and holds no owner right. */
+export function createVaultBotAccount() {
+  return accountFromSetting('REBALANCE_BOT_PRIVATE_KEY');
+}
+
+function accountFromSetting(name: string) {
+  const value = process.env[name];
+  if (value !== undefined) return accountFromKey(name, value.trim());
+  return withSettingsFile(file => accountFromKey(name, file[name]?.trim()));
+}
+
+function accountFromKey(name: string, key: string | undefined) {
+  if (!key) throw new Error(`Set ${name} in the environment or repository .env`);
   if (/^0x[0-9a-f]{64}$/i.test(key)) {
     try {
       return privateKeyToAccount(key as Hex);
@@ -52,5 +62,5 @@ function accountFromKey(key: string | undefined) {
       // The signer can also reject a scalar outside the curve order.
     }
   }
-  throw new Error('OPERATOR_PRIVATE_KEY is invalid');
+  throw new Error(`${name} is invalid`);
 }
