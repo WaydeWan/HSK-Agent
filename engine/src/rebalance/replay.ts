@@ -2,7 +2,7 @@ import { ASSETS, POOLS, USDT } from '../config.ts';
 import type { Asset } from '../config.ts';
 import { parseTargets, planRebalance, REBALANCE_DEFAULTS } from '../api/rebalance.ts';
 import type { AdaptiveInputs, RebalanceSymbol } from '../api/rebalance.ts';
-import { assetAmountAtPrice, edgeBps, effectivePrice, usdtToRaw } from '../orders/amounts.ts';
+import { assetAmountAtPrice, effectivePrice, usdtToRaw } from '../orders/amounts.ts';
 import { SMART_ORDER_DEFAULTS } from '../orders/config.ts';
 import { applyDecision, applyFill, createSmartOrder, decide } from '../orders/decide.ts';
 import { createReplayQuoteProvider, replayQuote } from '../orders/quotes.ts';
@@ -10,7 +10,8 @@ import type { DecisionContext, OrderSide, SmartOrder } from '../orders/types.ts'
 import { loadResearchDataset, researchDataDir } from '../replay/data.ts';
 import type { HistoricalSample } from '../replay/data.ts';
 import { isUsableSample } from '../replay/segments.ts';
-import { ADAPTIVE_BAND_DEFAULTS, DRIFT_EDGE_DEFAULTS, EwmaVolatility, maxTradeForMove, poolDepthUsdt, requiredEdgeBps } from './policy.ts';
+import { decideClip } from './agent.ts';
+import { ADAPTIVE_BAND_DEFAULTS, DRIFT_EDGE_DEFAULTS, EwmaVolatility, maxTradeForMove, poolDepthUsdt } from './policy.ts';
 import type { AdaptiveBandParams, DriftEdgeParams } from './policy.ts';
 
 /**
@@ -55,6 +56,8 @@ export interface RebalanceReplayOptions {
   readonly maxPoolMove?: number;
   /** Agent execution: the edge required at each distance from the target. */
   readonly edges?: DriftEdgeParams;
+  /** Agent execution: no trade closer to the target than this, in percentage points. RebalanceVault enforces 0.5. */
+  readonly minDriftPct?: number;
 }
 
 export interface RebalancePeriod {
@@ -123,7 +126,7 @@ export async function replayRebalance(
 ): Promise<RebalanceReplayResult> {
   const { capitalUsdt, strategy, execution, splitAtMs = -Infinity, legWindowMs = SMART_ORDER_DEFAULTS.durationMs,
     clipMaxUsdt = SMART_ORDER_DEFAULTS.clipMaxUsdt, minLegUsdt = SMART_ORDER_DEFAULTS.clipMinUsdt, maxPoolMove = 0.01,
-    edges = DRIFT_EDGE_DEFAULTS } = options;
+    edges = DRIFT_EDGE_DEFAULTS, minDriftPct = 0 } = options;
   const targets = parseTargets(options.targets);
   const assets = ASSETS.filter(asset => targets[asset] > 0);
   if (!assets.length || !(capitalUsdt > 0)) throw new RangeError('A rebalance replay needs a positive capital and at least one asset target');
@@ -278,20 +281,14 @@ export async function replayRebalance(
         const asset = planned.symbol;
         const sample = row[asset];
         if (!sample || sample.refMid === null || sample.liquidity === undefined || sample.liquidity <= 0n) continue;
+        if (Math.abs(planned.currentPct - planned.targetPct) < minDriftPct) continue;
         // The agent heads for the target itself: a trade inside the band only happens at a price that pays for it.
-        const required = requiredEdgeBps(planned.currentPct - planned.targetPct, planned.band?.bandPct ?? plan.bandPct, edges);
-        const side: OrderSide = planned.deltaUsdt > 0 ? 'buy' : 'sell';
         const price = reference[asset]!;
-        const available = side === 'buy' ? holdings.USDT : holdings[asset] * price;
-        const clipUsdt = wholeUsdt(Math.min(Math.abs(planned.deltaUsdt), clipMaxUsdt, available,
-          maxTradeForMove(poolDepthUsdt(sample.sqrtPriceX96, sample.liquidity), side, maxPoolMove)));
-        if (clipUsdt < Math.min(minLegUsdt, clipMaxUsdt)) continue;
-        const amountInRaw = side === 'buy' ? usdtToRaw(clipUsdt) : assetAmountAtPrice(asset, usdtToRaw(clipUsdt), price);
-        if (amountInRaw === 0n) continue;
-        const amountOutRaw = replayQuote(side, amountInRaw, sample.sqrtPriceX96, sample.liquidity);
-        const edge = edgeBps(side, effectivePrice(asset, side, amountInRaw, amountOutRaw), sample.refMid);
-        if (edge === null || edge < required) continue;
-        fill(asset, side, amountInRaw, amountOutRaw);
+        const decision = decideClip({ asset, deviationPct: planned.currentPct - planned.targetPct, deltaUsdt: planned.deltaUsdt,
+          bandPct: planned.band?.bandPct ?? plan.bandPct, refMid: price, sqrtPriceX96: sample.sqrtPriceX96,
+          liquidity: sample.liquidity, minClipUsdt: Math.min(minLegUsdt, clipMaxUsdt), maxPoolMove, edges,
+          capsUsdt: { 'clip size': clipMaxUsdt, balance: planned.deltaUsdt > 0 ? holdings.USDT : holdings[asset] * price } });
+        if (decision.action === 'trade') fill(asset, decision.side, decision.amountInRaw, decision.expectedOutRaw);
       }
       continue;
     }

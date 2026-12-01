@@ -40,7 +40,7 @@ contract DeployRebalanceVault {
     /// oracle guard is off because the APRO feeds on HSK Chain reject reads from contracts.
     function run() external returns (RebalanceVault vault) {
         address owner = vm.envAddress("OWNER_ADDRESS");
-        uint256 botKey = vm.envUint("BOT_PRIVATE_KEY");
+        uint256 botKey = vm.envUint("REBALANCE_BOT_PRIVATE_KEY");
         RebalanceVault.AssetConfig[] memory assets = new RebalanceVault.AssetConfig[](2);
         assets[0] = RebalanceVault.AssetConfig(WHSK, WHSK_POOL, address(0), uint16(vm.envOr("TARGET_WHSK_BPS", uint256(2_000))));
         assets[1] = RebalanceVault.AssetConfig(WETH, WETH_POOL, address(0), uint16(vm.envOr("TARGET_WETH_BPS", uint256(2_000))));
